@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>인터뷰 진행 도구</title>
+<style>
+/* VOICE: 조용한 작업 도구. 진행자는 빠르게 누르고, 참여자는 과제와 질문만 봄
+   IDEA: 진행자의 관찰지 + 참여자에게 건네는 과제 카드
+   PICTURE: 진행자 화면은 단계 카드 목록이 중심, 참여자 화면은 휴대폰 프로토타입이 중심
+   COLOUR and TYPE: 흰 바탕, 먹색 글자, 노랑 한 가지 강조 / Pretendard 계열
+   LAYOUT: 진행자 2단(진행·단계 | 관찰·기록), 좁으면 1단. 참여자 1단 */
+:root {
+  color-scheme: light;
+  --bg: #f2f2f2; --panel: #fff; --ink: #1d1d1d; --muted: #6b6b68; --line: #e2e2e2;
+  --accent: #ffc004; --rec: #d93a2b; --ok: #2f8a52; --chip: #f1f1f1; --blue: #2b4c86; --warn: #8a3b00;
+  --sans: "Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 11px; min-height: 34px; }
+button:disabled { opacity: .4; cursor: default; }
+button.pri { background: var(--ink); color: #fff; border-color: var(--ink); }
+:focus-visible { outline: 2px solid #2a6df4; outline-offset: 2px; }
+[hidden] { display: none !important; }
+input, select, textarea { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #fff; font-size: 14px; }
+textarea { resize: vertical; min-height: 38px; width: 100%; }
+.hint { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+h1 { font-size: 21px; }
+h2 { font-size: 14px; color: var(--muted); font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 12px; }
+.chip { display: inline-flex; align-items: center; background: var(--chip); border-radius: 999px; padding: 2px 9px; font-size: 12px; white-space: nowrap; }
+.tag { font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--chip); }
+.tag.tobe { background: #e8eef9; color: var(--blue); } .tag.asis { background: #fbe9e5; color: #b4472f; } .tag.tk { background: #eef3e2; color: #4d5f1c; }
+.warn { font-size: 13px; color: var(--warn); background: #fff3e0; border-radius: 8px; padding: 8px 10px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 90; }
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+/* ── 진행자 ── */
+.mod-top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 22px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.mod-top .clock { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700; min-width: 92px; }
+.mod-top select { font-weight: 700; }
+/* 화면 리모컨: 오른쪽에 고정 */
+.remote { position: fixed; right: 12px; top: 84px; bottom: 12px; width: 196px; background: #1d1d1f; color: #fff; border-radius: 18px; padding: 12px 10px; display: flex; flex-direction: column; gap: 8px; z-index: 30; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.remote h3 { font-size: 13px; font-weight: 700; color: #ffd84d; display: flex; justify-content: space-between; align-items: center; }
+.remote .rnow { font-size: 12px; color: #bbb; line-height: 1.4; min-height: 34px; }
+.remote .rnow b { color: #fff; display: block; font-size: 14px; }
+.remote .rnav { display: grid; grid-template-columns: 1fr 1.4fr; gap: 6px; }
+.remote .rnav button { background: #3a3a3c; color: #fff; border: 0; border-radius: 12px; padding: 12px 0; font-size: 15px; font-weight: 700; }
+.remote .rnav button.nx { background: #ffd84d; color: #1d1d1f; }
+.remote .rnav button:disabled { opacity: .35; }
+.remote .rlist { overflow-y: auto; display: grid; gap: 4px; align-content: start; grid-auto-rows: max-content; flex: 1 1 0; min-height: 0; padding-right: 2px; }
+.remote .rg { font-size: 11.5px; color: #999; margin: 6px 2px 2px; font-weight: 700; }
+.remote .rlist button { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: center; text-align: left; background: #2c2c2e; color: #eee; border: 0; border-radius: 9px; padding: 7px 8px; font-size: 12px; line-height: 1.3; min-height: 32px; height: auto; flex: none; }
+.remote .rlist button i { font-style: normal; font-weight: 800; color: #888; text-align: center; }
+.remote .rlist button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote .rlist button[aria-current="true"] { background: #ffd84d; color: #1d1d1f; } .remote .rlist button[aria-current="true"] i { color: #1d1d1f; }
+.remote .rlist button:hover { background: #3a3a3c; } .remote .rlist button[aria-current="true"]:hover { background: #ffd84d; }
+.remote .rhint { font-size: 11px; color: #888; line-height: 1.4; }
+#mod .mod, #mod .mod-top { margin-right: 216px; }
+.mod { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; padding: 16px 22px 60px; max-width: 1560px; margin: 0 auto; align-items: start; }
+.col { display: grid; gap: 16px; }
+@media (max-width: 1080px) { .mod { grid-template-columns: minmax(0, 1fr); } }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.form label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); align-content: start; }
+.form label.wide { grid-column: 1 / -1; }
+.req { color: var(--rec); }
+.link-box { display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: var(--chip); }
+.link-box code { font-size: 12.5px; overflow-wrap: anywhere; background: #fff; border-radius: 6px; padding: 6px 8px; }
+.conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.conn i { width: 9px; height: 9px; border-radius: 50%; background: #bbb; }
+.conn.on { color: var(--ok); } .conn.on i { background: var(--ok); }
+.big { font-size: 15px; font-weight: 700; padding: 9px 16px; border-radius: 10px; }
+.rec { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.rec i { width: 10px; height: 10px; border-radius: 50%; background: #bbb; }
+.rec.on { color: var(--rec); } .rec.on i { background: var(--rec); animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .rec.on i { animation: none; } }
+/* 단계 */
+.steps { display: grid; gap: 28px; }
+.step { border: 0; border-radius: 12px; padding: 12px 0; display: grid; gap: 9px; background: #fff; }
+.step.active { background: #fffbea; padding: 12px 14px; }
+.step.done { background: #fafafa; }
+.step-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.step-top .n { font-weight: 700; font-size: 16px; line-height: 1.5; white-space: pre-line; flex: 1 1 320px; }
+.step-top .ttl { font-size: 12px; color: var(--muted); font-weight: 500; }
+.step-top .t { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+.step-top .acts button { padding: 5px 14px; }
+
+.endrow { display: flex; justify-content: flex-end; } .endrow button { padding: 8px 28px; }
+.judge { border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 8px; }
+.ptext { font-size: 13px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 8px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.acts .res { font-weight: 600; }
+.acts .res[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.badge { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--ink); color: #fff; }
+.badge.ok { background: var(--ok); } .badge.partial { background: #8a7a1c; } .badge.fail { background: #b4472f; } .badge.quit, .badge.skip, .badge.stop { background: #777; }
+.sec { display: grid; gap: 6px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.sec > b { font-size: 12.5px; color: var(--muted); }
+.checks { display: grid; gap: 3px; font-size: 13px; list-style: none; }
+.checks li { display: flex; gap: 6px; align-items: flex-start; color: var(--muted); }
+.checks li.met { color: var(--ink); }
+.checks li > i { width: 15px; flex: none; text-align: center; font-style: normal; font-weight: 700; }
+.checks li.met > i { color: var(--ok); }
+.checks ul { list-style: none; padding-left: 20px; display: grid; gap: 2px; }
+.checks button.man { min-height: 0; padding: 0 6px; font-size: 12px; border-radius: 6px; }
+.og { display: grid; gap: 4px; }
+.og-h { display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700; }
+.og-h .met { color: var(--ok); }
+.stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scale { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.scale .q { flex: 1 1 100%; color: var(--ink); }
+.scale button { padding: 2px 8px; min-height: 28px; border-radius: 6px; font-size: 12px; }
+.scale button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.scale .by { font-size: 11.5px; color: var(--muted); }
+.scale .by.p { color: #7a5b00; font-weight: 700; }
+.ev { display: grid; gap: 4px; font-size: 13px; }
+.ev .seg button { min-height: 28px; font-size: 12.5px; }
+.ev .na { color: var(--muted); font-size: 12px; }
+.say { background: #f7f5ee; border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 13.5px; line-height: 1.6; }
+.say b { font-size: 12px; color: #7a5b00; }
+.sayline { font-size: 13px; color: #3d3a2e; background: #f7f5ee; border-radius: 8px; padding: 5px 9px; margin-top: 3px; line-height: 1.55; }
+.checks li > span { display: block; }
+.gtitle { font-weight: 700; font-size: 13.5px; color: var(--blue); display: grid; gap: 2px; }
+.substep { display: grid; gap: 9px; padding: 10px 0; border: 0; border-radius: 10px; background: transparent; }
+.substep.active { background: #fffbea; padding: 10px 12px; }
+.subh { font-size: 12.5px; font-weight: 700; color: var(--blue); margin-top: 4px; }
+.qlist { display: grid; gap: 18px; }
+.qi { display: grid; gap: 5px; padding: 4px 0 10px; border: 0; border-radius: 0; }
+.qi.met { background: #f7fbf6; } .qi.na { opacity: .55; }
+.step.dim { opacity: .32; transition: opacity .15s; } .step.dim:hover, .step.dim:focus-within { opacity: .75; }
+.qh { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.qh i { font-style: normal; font-weight: 700; width: 14px; } .qi.met .qh i { color: var(--ok); }
+.chip.okc { background: #e3f2e6; color: var(--ok); font-weight: 700; }
+.scrctl { display: flex; gap: 12px; align-items: flex-start; }
+.scrctl .mini { width: 96px; flex: none; border-radius: 12px; overflow: hidden; border: 3px solid #161616; background: #ddd; }
+.scrctl .mini img { width: 100%; display: block; aspect-ratio: 402/874; object-fit: cover; object-position: top; }
+.grid6 { display: grid; gap: 6px; }
+.notes { display: grid; gap: 3px; font-size: 12.5px; }
+.notes .nt { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.past { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.seg button { border: 0; border-radius: 0; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+/* 관찰 */
+.assist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.assist button { display: grid; gap: 1px; text-align: left; padding: 8px 10px; }
+.assist button b { font-size: 13px; } .assist button span { font-size: 11.5px; color: var(--muted); }
+.marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.marks button { background: var(--chip); border-color: transparent; }
+.memo { display: flex; gap: 6px; } .memo input { flex: 1; }
+.log-wrap, .scroll { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+td.txt { white-space: normal; min-width: 220px; }
+th { position: sticky; top: 0; background: #fafafa; color: var(--muted); font-weight: 600; z-index: 1; }
+td.src-auto { color: #7a5b00; } td.src-obs { color: var(--blue); } td.src-mod { color: #6f7f2a; } td.src-p { color: #8a3b9e; }
+td.who { font-weight: 600; cursor: pointer; }
+.sumtbl th[scope=row] { position: static; background: #fafafa; }
+.sumtbl td { white-space: normal; min-width: 120px; }
+.heat { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.heat .map { position: relative; width: 201px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #ddd; }
+.heat .map img, .heat .map .ph { width: 100%; display: block; }
+.heat .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.linkbtn { border: 0; background: none; padding: 0; min-height: 0; color: var(--blue); text-decoration: underline; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 80; padding: 20px; }
+.modal .box { background: #fff; border-radius: 14px; padding: 20px; max-width: 440px; display: grid; gap: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+.modal .box p { font-size: 15px; line-height: 1.55; }
+.data { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: grid; grid-template-rows: auto 1fr; }
+.data-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.data-body { overflow-y: auto; padding: 18px 22px 40px; display: grid; gap: 12px; align-content: start; max-width: 1200px; width: 100%; margin: 0 auto; }
+.sess { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.sess-head { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 12px 14px; }
+.sess-head b { font-size: 15px; } .sess-head span { color: var(--muted); font-size: 12.5px; }
+.sess-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 12px; }
+.sess-detail { padding: 0 14px 14px; display: grid; gap: 10px; }
+
+/* ── 참여자 ── */
+.part { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #ececea; overflow: hidden; }
+.part.only { grid-template-rows: minmax(0, 1fr); }
+.pbar { background: #fff; border-bottom: 1px solid var(--line); padding: 14px clamp(16px, 4vw, 40px); display: grid; gap: 6px; }
+.pbar .pcount { font-size: 12.5px; font-weight: 700; color: #7a5b00; }
+.pbar .pq { white-space: pre-line; font-size: clamp(16px, 2vw, 20px); font-weight: 700; line-height: 1.5; max-width: 72ch; }
+.pbar .pthink { font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.pbar .pthink::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.pstage { display: grid; place-items: center; padding: 16px; position: relative; overflow: hidden; min-height: 0; }
+.devwrap { position: relative; flex: none; }
+.pnext { position: absolute; left: calc(100% + 28px); top: 50%; transform: translateY(-50%); width: 64px; height: 64px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 40px; line-height: 1; padding: 0 0 6px 4px; color: #222; cursor: pointer; z-index: 5; }
+.pnext:hover { background: #fafafa; } .pnext:active { transform: translateY(-50%) scale(.95); }
+.pnav { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 14px; z-index: 40; }
+.pnav .pnext { position: static; transform: none; padding: 0 0 6px 3px; }
+.pnav .pnext.pprev { padding: 0 3px 6px 0; }
+.pnav .pnext:active { transform: scale(.95); }
+.ptap { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,192,4,.5); border: 3px solid #ffc004; pointer-events: none; z-index: 30; animation: ptap 1.2s ease-out forwards; }
+@keyframes ptap { 0% { transform: scale(1.6); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 45% { transform: scale(.82); } 65% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ptap { animation: none; } }
+.preplay { border: 0; border-radius: 999px; background: #1d1d1f; color: #fff; font-size: 17px; font-weight: 700; padding: 14px 22px; min-height: 52px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+/* 자료 크게 보기 (study.fullImage): 휴대폰 틀 없이 화면 폭에 맞춰 크게, 페이지째 위아래 스크롤 */
+.part.big { height: auto; min-height: 100vh; overflow: visible; padding: 0 !important; }
+.part.big .pstage { display: block; padding: 0 0 110px; overflow: visible; }
+.part.big .devwrap { width: 100% !important; height: auto !important; max-width: 640px; margin: 0 auto; }
+.part.big .device { position: relative; width: 100% !important; height: auto !important; transform: none !important; border-radius: 0; box-shadow: none; }
+.part.big .scr { position: relative; inset: auto; overflow: visible; }
+.part.big .scr .html.bigh { position: relative; inset: auto; overflow: hidden; }
+.device { position: absolute; left: 0; top: 0; border-radius: 48px; overflow: hidden; box-shadow: 0 0 0 10px #161616, 0 24px 60px rgba(0,0,0,.25); background: #fff; transform-origin: top left; }
+.scr { position: absolute; inset: 0; overflow: hidden; background: #fff; touch-action: manipulation; }
+.scr .rg.mid { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.scr .rg.mid::-webkit-scrollbar { display: none; }
+.scr .rg img { position: absolute; left: 0; }
+.scr img { display: block; width: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.scr .hot { position: absolute; display: block; background: transparent; border: 0; border-radius: 0; padding: 0; min-height: 0; cursor: pointer; }
+.scr .ph { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; background: repeating-linear-gradient(45deg, #d9d9d9 0 14px, #d2d2d2 14px 28px); color: #555; font-weight: 700; }
+.scr .ph b { font-size: 30px; color: #333; } .scr .ph span { font-size: 15px; }
+.scr .html { position: absolute; inset: 0; }
+.scr.debug .hot { outline: 2px dashed rgba(217,58,43,.8); background: rgba(217,58,43,.08); }
+.ptoast { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); background: rgba(30,30,30,.92); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 15px; font-weight: 600; line-height: 1.45; text-align: center; width: max-content; max-width: 330px; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.ptoast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ptoast { transition: none; } }
+.veil { position: absolute; inset: 0; background: rgba(20,20,20,.8); color: #fff; display: grid; place-items: center; text-align: center; padding: 30px; font-size: 18px; line-height: 1.6; font-weight: 600; z-index: 5; }
+.panel-p { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; z-index: 6; }
+.qcard { background: #fff; border-radius: 20px; padding: 28px clamp(18px, 4vw, 36px); box-shadow: 0 20px 50px rgba(0,0,0,.12); width: min(640px, 100%); display: grid; gap: 22px; }
+.qcard .qn { font-size: 13px; font-weight: 700; color: #7a5b00; }
+.qcard .qq { font-size: clamp(18px, 2.4vw, 22px); font-weight: 700; line-height: 1.5; }
+.qcard .opts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.qcard .opts button { min-height: 56px; font-size: 20px; font-weight: 700; border-radius: 12px; }
+.qcard .opts button:hover { border-color: var(--ink); }
+.qcard .ends { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+.qcard .ends span:last-child { text-align: right; }
+.talk { white-space: pre-line; background: #fff; border-radius: 20px; padding: 40px; text-align: center; font-size: clamp(20px, 3vw, 28px); font-weight: 700; box-shadow: 0 20px 50px rgba(0,0,0,.1); }
+.pconn { position: fixed; right: 12px; bottom: 10px; font-size: 11.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ===================== 진행자 화면 ===================== -->
+<div id="mod" hidden>
+  <header class="mod-top">
+    <div class="row" style="gap:12px">
+      <h1>인터뷰 진행 도구</h1>
+      <select id="study" aria-label="연구 선택"></select>
+      <span class="hint" id="studyDesc"></span>
+    </div>
+    <div class="row">
+      <span class="clock" id="clock">00:00.0</span>
+      <button class="big pri" id="btnStart">세션 시작</button>
+      <button class="big" id="btnStop" disabled>세션 종료</button>
+      <span class="rec" id="recState" hidden><i></i><span>받아쓰기 꺼짐</span></span>
+      <button id="dictBtn" hidden>받아쓰기 켜기</button>
+    </div>
+  </header>
+
+  <main class="mod">
+    <div class="col">
+      <section class="card" id="setup">
+        <h2>세션 준비</h2>
+        <div class="form" id="pform">
+          <label><span>참여자 번호 <b class="req">*</b></span><input id="pid" placeholder="예: P01" autocomplete="off"></label>
+          <label>이름 (선택)<input id="pname" autocomplete="off"></label>
+          <label>나이대<select id="page"><option value="">선택 안 함</option><option>10대</option><option>20대</option><option>30대</option><option>40대</option><option>50대</option><option>60대 이상</option></select></label>
+          <span id="pextra" style="display:contents"></span>
+          <label class="wide">참여자 메모<textarea id="pnote" rows="2" placeholder="서비스 이용 경험 등"></textarea></label>
+        </div>
+        <p class="warn" id="needWarn" hidden></p>
+        <p class="warn" id="dupWarn" hidden></p>
+        <p class="warn" id="lintWarn" hidden></p>
+        <div class="link-box">
+          <div class="row" style="justify-content:space-between"><b style="font-size:13px">참여자 화면 링크</b><span class="conn" id="conn"><i></i><span>참여자 화면 연결 안 됨</span></span></div>
+          <code id="plink"></code>
+          <div class="row"><button id="copyLink">링크 복사</button><span class="hint">참여자 기기나 이 컴퓨터의 다른 창에서 열면 안내 문구, 프로토타입, 점수 질문만 보여요. 이 링크는 새로고침해도 바뀌지 않아요.</span></div>
+        </div>
+        <p class="hint" id="orderNote"></p>
+      </section>
+
+      <section class="card">
+        <h2>단계</h2>
+        <div class="steps" id="steps"></div>
+      </section>
+
+      <section class="card">
+        <h2>시도별 요약</h2>
+        <div class="scroll"><table class="sumtbl" id="sumtbl"></table></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" hidden>
+        <div class="row" style="justify-content:space-between"><h2>진행자 도움</h2><span class="hint">Alt+1~4</span></div>
+        <div class="assist" id="assist"></div>
+        <p class="hint" id="assistNote">진행 중인 단계에 도움 단계와 시각이 기록돼요.</p>
+      </section>
+
+      <section class="card" hidden>
+        <h2>관찰 기록</h2>
+        <div class="marks" id="marks"></div>
+        <div class="row"><span class="hint">화자</span>
+          <span class="seg" id="spk"><button data-spk="참여자" aria-pressed="true">참여자 (1)</button><button data-spk="진행자" aria-pressed="false">진행자 (2)</button></span></div>
+        <div class="memo"><input id="memo" placeholder="발화·메모를 적고 Enter (시각이 자동으로 붙어요)"><button id="memoBtn">기록</button></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between"><h2>탭 위치</h2><label class="hint"><input type="checkbox" id="hotDebug"> 참여자 화면에 탭 영역 표시 (점검용)</label></div>
+        <div class="heat"><div class="map" id="heatMap"></div>
+          <div class="hint" style="max-width:240px">진행 중이거나 방금 끝난 시도의 탭이에요.<br><label>화면 <select id="heatScreen"></select></label><br>주황: 탭 영역을 누름 · 빨강: 빈 곳을 누름</div></div>
+      </section>
+
+      <section class="card" hidden>
+        <h2>기록 <span id="logCount"></span></h2>
+        <div class="log-wrap"><table><thead><tr><th>시각</th><th>경과</th><th>단계</th><th>출처</th><th>이벤트</th><th>화자</th><th>화면</th><th>대상 · 내용</th></tr></thead><tbody id="log"></tbody></table></div>
+      </section>
+
+      <section class="card">
+        <h2>내려받기</h2>
+        <div class="row">
+          <button id="dlQA" class="pri">질문·답 내려받기</button>
+          <button id="dlLog" hidden>세션 상세 CSV</button>
+          <button id="dlSum" hidden>세션 요약 CSV</button>
+          <button id="reset">새 참여자 시작</button>
+        </div>
+        <p class="hint"><span id="saveState"></span> <button id="openData" class="linkbtn" hidden>저장된 세션 · 연구 전체 요약</button></p>
+      </section>
+    </div>
+  </main>
+  <aside class="remote" id="remote" aria-label="화면 리모컨"></aside>
+</div>
+
+<div class="modal" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="box"><p id="confirmText"></p><div class="row" style="justify-content:flex-end"><button id="confirmNo">취소</button><button id="confirmYes" class="pri">다시 시작</button></div></div>
+</div>
+
+<div class="data" id="data" hidden role="dialog" aria-label="저장된 세션">
+  <div class="data-bar"><strong><span id="dataTitle"></span> <span id="dataCount"></span></strong>
+    <span class="row"><button id="dataOverview">연구 전체 요약 CSV</button><button id="dataAll">전체 시도 CSV</button><button id="dataClose">닫기</button></span></div>
+  <div class="data-body" id="dataBody"></div>
+</div>
+
+<!-- ===================== 참여자 화면 ===================== -->
+<div id="part" class="part" hidden>
+  <header class="pbar">
+    <div class="pcount" id="pcount">잠시만 기다려 주세요</div>
+    <div class="pq" id="pq">진행자가 시작하면 여기에 안내가 보여요.</div>
+    <div class="pthink" id="pthink" hidden>생각나는 것을 소리 내어 말하면서 진행해 주세요.</div>
+  </header>
+  <main class="pstage" id="pstage">
+    <div class="devwrap" id="devwrap">
+      <div class="device" id="device"><div class="scr" id="scr"></div><div class="ptoast" id="ptoast" role="status"></div></div>
+      <div class="veil" id="pveil" style="border-radius:48px">곧 시작해요.</div>
+      <div class="pnav"><button class="pnext pprev" id="pprev" hidden aria-label="이전 화면">‹</button><button class="pnext" id="pnext" hidden aria-label="다음 화면">›</button><button class="preplay" id="preplay" hidden>↺ 처음부터 다시 보기</button></div>
+    </div>
+    <div class="panel-p" id="ptalk" hidden><div class="talk" id="ptalkText">잠시 이야기를 나눠요</div></div>
+    <div class="panel-p" id="pscore" hidden><div class="qcard" id="qcard"></div></div>
+  </main>
+  <div class="pconn" id="pconn">연결 중</div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="runtime.js"></script>
+<script src="studies/registry.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let tt; const say = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); };
+const use = name => (window.claude && window.claude.use ? window.claude.use(name).catch(() => null) : Promise.resolve(null));
+/* 참여자 링크 주소: 이 도구가 열린 아티팩트 주소를 먼저 쓰고, 알 수 없으면 아래 주소를 써요 (복사본을 만들면 이 주소를 바꿔 주세요) */
+const ARTIFACT_URL_DEFAULT = 'https://claude.ai/artifact/76YHTqAhNYtAKjqGZUbDkr';
+const ARTIFACT_URL = location.origin + location.pathname;
+const VER = { tobe: 'To-Be', asis: 'As-Is' };
+const DEFAULT_RESULTS = ['성공', '부분 성공', '실패', '포기'];
+const RES_CLASS = { '성공': 'ok', '부분 성공': 'partial', '실패': 'fail', '포기': 'quit', '건너뜀': 'skip', '중단': 'stop', '끝': 'ok' };
+const DEFAULT_ASSIST = [{ level: 1, label: '과제 다시 읽어 줌' }, { level: 2, label: '어디를 볼지 넌지시' }, { level: 3, label: '할 일을 알려 줌' }, { level: 4, label: '직접 해 보임' }];
+
+/* =====================================================================
+   연구 불러오기: studies/registry.js 의 폴더 목록 → studies/<폴더>/study.js
+   study.js 는 UT_STUDY(H => ({ ... })) 형태. H 는 아래 도우미 모음
+   ===================================================================== */
+const rowsScreens = rows => rows.filter(r => r.ev === 'screen');
+const H = {
+  // ── 조건: 시도 하나의 기록(rows)으로 참/거짓 ──
+  reached: (screen, label) => ({ label: label || `${screen} 화면에 도달`, test: c => c.rows.some(r => r.ev === 'screen' && r.screen === screen) }),
+  tapped: (screen, hotspot, label) => ({ label: label || `${screen}에서 ${hotspot} 누름`, test: c => c.rows.some(r => r.ev === 'tap' && r.screen === screen && r.hotspot === hotspot) }),
+  not: (cond, label) => ({ label: label || `아님: ${cond.label}`, test: c => !evalCond(cond, c) }),
+  all: (conds, label) => ({ label: label || '모두', kind: 'all', children: conds }),
+  any: (conds, label) => ({ label: label || '아래 중 하나', kind: 'any', children: conds }),
+  manual: label => ({ label, manual: true }),              // 진행자가 직접 체크
+  finished: (label) => ({ label: label || '과제를 끝냄', test: c => !!c.ended }),
+  endedAt: (screen, label) => ({ label: label || `${screen}에서 끝남`, test: c => { const s = rowsScreens(c.rows); return s.length && s[s.length - 1].screen === screen; } }),
+  // ── 지표: 시도 하나의 rows → 값 ──
+  m: {
+    tapped: (screen, hotspot) => rows => rows.some(r => r.ev === 'tap' && r.screen === screen && r.hotspot === hotspot) ? '예' : '아니요',
+    reached: screen => rows => rows.some(r => r.ev === 'screen' && r.screen === screen) ? '예' : '아니요',
+    dwell: screen => (rows, at) => +dwellOf(rows, at)[screen]?.toFixed(1) || 0,
+    choice: (screen, map) => rows => { const r = rows.find(r => r.ev === 'tap' && r.screen === screen && map[r.hotspot]); return r ? map[r.hotspot] : '안 누름'; },
+    countReached: screens => rows => screens.filter(s => rows.some(r => r.ev === 'screen' && r.screen === s)).length,
+    lastScreen: () => rows => { const s = rowsScreens(rows).filter(r => r.screen !== '__end'); return s.length ? s[s.length - 1].screen : '-'; },
+  },
+  // ── 연구 전체 요약: recs = [{session, stepId, at, rows}] (단계마다 마지막 시도) ──
+  o: {
+    avgScore: (step, q) => recs => fmtNum(avg(recs.filter(r => r.stepId === step).map(r => scoreOf(r.at, q)).filter(v => v != null))),
+    rateScore: (step, q, pred) => recs => rate(recs.filter(r => r.stepId === step && scoreOf(r.at, q) != null), r => pred(scoreOf(r.at, q))),
+    rateResult: (step, results) => recs => rate(recs.filter(r => r.stepId === step && r.at.result && r.at.result !== '건너뜀'), r => results.includes(r.at.result)),
+    rateReached: (step, screen) => recs => rate(recs.filter(r => r.stepId === step && r.at.result !== '건너뜀'), r => r.rows.some(x => x.ev === 'screen' && x.screen === screen)),
+    rateEval: (step, id, value) => recs => rate(recs.filter(r => r.stepId === step && evalOf(r.at, id) != null), r => evalOf(r.at, id) === value),
+    count: step => recs => String(recs.filter(r => r.stepId === step && r.at.result && r.at.result !== '건너뜀').length),
+  },
+};
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const fmtNum = v => v == null ? '-' : (Math.round(v * 100) / 100).toString();
+const rate = (list, pred) => list.length ? `${Math.round(list.filter(pred).length / list.length * 100)}% (${list.filter(pred).length}/${list.length})` : '-';
+const scoreOf = (at, q) => at && at.scores && at.scores[q] ? at.scores[q].v : null;
+const evalOf = (at, id) => at && at.evals && at.evals[id] ? (at.evals[id].value ?? null) : null;
+function evalCond(cond, ctx) {
+  if (!cond || ctx.idle) return false;
+  if (cond.manual) return !!(ctx.manual || {})[cond.label];
+  if (cond.kind === 'all') return cond.children.every(c => evalCond(c, ctx));
+  if (cond.kind === 'any') return cond.children.some(c => evalCond(c, ctx));
+  try { return !!cond.test(ctx); } catch (e) { return false; }
+}
+function dwellOf(rows, at) {
+  const d = {}; let cur = null, from = null;
+  rows.forEach(r => { if (r.ev !== 'screen') return; if (cur != null) d[cur] = (d[cur] || 0) + (r.t - from); cur = r.screen; from = r.t; });
+  const end = at && at.end != null ? at.end : (rows.length ? rows[rows.length - 1].t : from);
+  if (cur != null && end != null) d[cur] = (d[cur] || 0) + Math.max(0, end - from);
+  return d;
+}
+
+const STUDIES = [];
+window.UT_STUDY = factory => {
+  const id = window.__UT_LOADING;
+  try { const s = typeof factory === 'function' ? factory(H) : factory; s.id = s.id || id; s.folder = 'studies/' + id + '/'; normalizeStudy(s); STUDIES.push(s); }
+  catch (e) { console.error('연구 설정 오류', id, e); }
+};
+function normalizeStudy(s) {
+  s.frame = Object.assign({ w: 402, h: 874 }, s.frame || {});
+  s.results = s.results || DEFAULT_RESULTS;
+  s.assist = s.assist || DEFAULT_ASSIST;
+  s.marks = s.marks || [];
+  s.scores = s.scores || {};
+  s.participantFields = s.participantFields || [];
+  s.order = Object.assign({ mode: 'fixed' }, s.order || {});
+  s.screenMap = {};
+  (s.screens || []).forEach(sc => { sc.h = sc.h || s.frame.h; sc.hotspots = sc.hotspots || []; if (!sc.html && sc.image !== false) sc.image = sc.image || `screens/${sc.id}.${s.imageExt || 'png'}`; s.screenMap[sc.id] = sc; });
+  if (!s.screenMap.__end) s.screenMap.__end = { id: '__end', name: '닫힘', h: s.frame.h, hotspots: [], html: '<div style="position:absolute;inset:0;display:grid;place-items:center;background:#111;color:#bbb;font-size:16px;text-align:center;padding:30px;line-height:1.6">화면을 닫았어요.<br>진행자의 안내를 기다려 주세요.</div>' };
+  (s.steps || []).forEach(st => { st.type = st.type || 'task'; st.scores = st.scores || []; st.evals = st.evals || []; st.checklist = st.checklist || []; st.metrics = st.metrics || []; });
+}
+function loadStudies() {
+  const ids = (window.UT_REGISTRY || []).slice();
+  return ids.reduce((p, id) => p.then(() => new Promise(res => {
+    window.__UT_LOADING = id;
+    const sc = document.createElement('script'); sc.src = `studies/${id}/study.js?v=${Date.now()}`;
+    sc.onload = sc.onerror = () => res(); document.head.appendChild(sc);
+  })), Promise.resolve()).then(() => STUDIES);
+}
+
+/* ===================== 화면 플레이어 (참여자 화면) ===================== */
+function Player(scrEl, onEvent) {
+  let study = null, cur = null, debug = false, hist = [], naT = null, startId = null;
+  /* 자동 재생 (study.autoplay): 화면을 잠깐 보여 주고 → 아래로 천천히 스크롤 → 끝에서 멈췄다 다음 화면. 참여자가 만지면 잠깐 멈춤 */
+  let apT = null, apRaf = null, apIdle = null, apResume = null;
+  function apStop() { clearTimeout(apT); clearTimeout(apIdle); cancelAnimationFrame(apRaf); apT = apRaf = apIdle = null; }
+  function apRun() {
+    apStop(); apResume = null; const ap = study && study.autoplay; if (!ap || !cur) return;
+    const sc = cur, rb = document.getElementById('preplay'); if (rb) rb.hidden = true;
+    if (sc.hold) return;   // 진행자가 넘기는 화면: 자동 재생·다시 보기 없음
+    const maxY = () => Math.max(0, document.documentElement.scrollHeight - innerHeight);
+    const advance = () => { if (cur !== sc) return; if (sc.next) { hist.push(sc.id); show(sc.next, sc.id, '자동 재생'); } else if (rb && startId !== sc.id) rb.hidden = false; };
+    /* sc.tap {x,y}(프레임 좌표)이 있으면: 그 자리가 화면 가운데 오도록 스크롤 → 터치 표시 → 다음 화면. 없으면 끝까지 스크롤 → 다음 화면 */
+    const roll = () => {
+      if (cur !== sc) return; let y = window.scrollY, last = performance.now();
+      const k = (scrEl.clientWidth || study.frame.w) / study.frame.w, top0 = scrEl.getBoundingClientRect().top + window.scrollY;
+      const target = sc.tap ? Math.min(maxY(), Math.max(0, top0 + sc.tap.y * k - innerHeight / 2)) : sc.next ? maxY() : window.scrollY;   // 마지막 화면(next 없음)은 스크롤하지 않음
+      const done = () => { if (cur !== sc) return; if (sc.tap) { tapFx(sc.tap, k); apT = setTimeout(advance, ap.tapHold ?? 1300); } else apT = setTimeout(advance, ap.endPause ?? 1500); };
+      if (y >= target - 2) { if (y > target + 2) window.scrollTo(0, target); done(); return; }
+      const tick = t => { if (cur !== sc) return; y += (ap.speed || 80) * Math.min(.1, (t - last) / 1000); last = t; if (y >= target) { window.scrollTo(0, target); done(); return; } window.scrollTo(0, y); apRaf = requestAnimationFrame(tick); };
+      apRaf = requestAnimationFrame(tick);
+    };
+    apResume = roll;
+    apT = setTimeout(roll, sc.dwell ?? ap.dwell ?? 3000);
+  }
+  function tapFx(p, k) { const d = document.createElement('div'); d.className = 'ptap'; d.style.left = p.x * k + 'px'; d.style.top = p.y * k + 'px'; scrEl.appendChild(d); setTimeout(() => d.remove(), 1600); }
+  const apTouch = () => { if (!apResume || !study || !study.autoplay) return; apStop(); apIdle = setTimeout(() => apResume && apResume(), (study.autoplay.idle ?? 4000)); };
+  ['wheel', 'touchstart', 'keydown'].forEach(ev => addEventListener(ev, apTouch, { passive: true }));
+  const rbtn = document.getElementById('preplay');
+  if (rbtn) rbtn.addEventListener('click', () => { if (!startId || !cur) return; onEvent('tap', { screen: cur.id, hotspot: 'replay', target: '처음부터 다시 보기', to: startId }); hist = []; show(startId, cur.id, '다시 보기'); });
+  /* 이동할 곳이 없는 탭 영역(다운로드·공유 등)을 누르면 참여자 화면에 안내 */
+  function naToast(msg) { const t = document.getElementById('ptoast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(naT); naT = setTimeout(() => t.classList.remove('show'), 1600); }
+  /* to: '__back' 이면 바로 전 화면으로 (기록이 없으면 hotspot.fallback) */
+  function go(to, fallback) {
+    if (to === '__back') { const prev = hist.pop() || fallback; if (prev) show(prev, cur.id); return; }
+    hist.push(cur.id); show(to, cur.id);
+  }
+  function show(id, from, via) {
+    const sc = study.screenMap[id] || { id, name: id, h: study.frame.h, hotspots: [] };
+    cur = sc;
+    scrEl.className = 'scr' + (debug ? ' debug' : '');
+    scrEl.scrollTop = 0;
+    const H_ = sc.scroll ? sc.h : study.frame.h;
+    if (study.fullImage) { scrEl.innerHTML = sc.html ? `<div class="html bigh" style="width:${study.frame.w}px;height:${study.frame.h}px">${sc.html}</div>` : `<img alt="" src="${study.folder + sc.image}">`; bigZoom(); try { window.scrollTo(0, 0); } catch (e) {} }
+    else {
+    const body = sc.scroll && !sc.html ? scrollHTML(sc) : sc.html ? `<div class="html" style="height:${H_}px;position:relative">${sc.html}</div>`
+      : `<div style="position:relative;height:${H_}px"><img alt="" src="${study.folder + sc.image}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',innerHTML:'<b>${esc(sc.id)}</b><span>${esc(sc.name || '')}</span><span style=&quot;font-size:12px;font-weight:500&quot;>이미지 준비 중</span>'}))">`
+        + sc.hotspots.map((h, i) => `<button class="hot" data-i="${i}" aria-label="${esc(h.label || h.id)}" style="left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px;z-index:${10 + (h.z || i)}"></button>`).join('') + '</div>';
+    scrEl.innerHTML = body;
+    }
+    const nb = document.getElementById('pnext'); if (nb) nb.hidden = !sc.next;
+    const pb = document.getElementById('pprev'); if (pb) pb.hidden = !prevOf(sc);
+    if (study.autoplay) { if (nb) nb.hidden = true; if (pb) pb.hidden = true; }
+    if (study.autoplay && study.fullImage) setTimeout(apRun, 0); else apStop();
+    onEvent('screen', { screen: sc.id, target: (sc.name || '') + (via ? (via === '진행자' ? ' (진행자가 넘김)' : ' (' + via + ')') : ''), from: from || '', via: via || '' });
+  }
+  /* 세로 스크롤 화면: 위(fixedTop)·아래(fixedBottom) 띠는 고정, 가운데만 스크롤. 좌표는 모두 피그마 프레임 기준 */
+  const imgTag = (sc, top) => `<img alt="" src="${study.folder + sc.image}" style="top:${-top}px;width:100%" onerror="this.closest('.scr').innerHTML='<div class=&quot;ph&quot;><b>${esc(sc.id)}</b><span>${esc(sc.name || '')}</span><span style=&quot;font-size:12px;font-weight:500&quot;>이미지 준비 중</span></div>'">`;
+  function region(sc, y0, y1, cls, style) {
+    const hs = sc.hotspots.map((h, i) => [h, i]).filter(([h]) => h.y >= y0 && h.y < y1);
+    return `<div class="rg ${cls}" data-off="${y0}" style="${style}"><div style="position:relative;height:${y1 - y0}px;overflow:hidden">${imgTag(sc, y0)}`
+      + hs.map(([h, i]) => `<button class="hot" data-i="${i}" aria-label="${esc(h.label || h.id)}" style="left:${h.x}px;top:${h.y - y0}px;width:${h.w}px;height:${h.h}px;z-index:${10 + (h.z || i)}"></button>`).join('') + '</div></div>';
+  }
+  function scrollHTML(sc) {
+    const T = sc.fixedTop || 0, B = sc.fixedBottom || 0, Hh = sc.h;
+    return (T ? region(sc, 0, T, 'top', `position:absolute;left:0;right:0;top:0;height:${T}px;z-index:2`) : '')
+      + region(sc, T, Hh - B, 'mid', `position:absolute;left:0;right:0;top:${T}px;bottom:${B}px`)
+      + (B ? region(sc, Hh - B, Hh, 'bot', `position:absolute;left:0;right:0;bottom:0;height:${B}px;z-index:2`) : '');
+  }
+  /* 스크롤: scrollTo가 있는 화면(예: tb-10)은 아래로 스크롤하면 그 화면(tb-11)으로 이어서 넘어감.
+     스크롤 화면에서는 고정 띠 위에서 스크롤해도 가운데가 움직임 */
+  function wheelLike(dy, ev) {
+    if (!cur || !dy) return;
+    if (cur.scrollTo && dy > 0) {
+      if (ev) ev.preventDefault();
+      onEvent('scroll', { screen: cur.id, target: '아래로 스크롤', to: cur.scrollTo });
+      go(cur.scrollTo);
+      const mid = scrEl.querySelector('.rg.mid'); if (mid) mid.scrollTop = Math.min(Math.abs(dy), 120);
+      return;
+    }
+    const mid = scrEl.querySelector('.rg.mid');
+    if (mid && ev && !ev.target.closest('.rg.mid')) { ev.preventDefault(); mid.scrollTop += dy; }
+  }
+  /* 진행자가 넘기는 화면: 참여자도 오른쪽 화살표로 다음 화면으로 넘길 수 있음 */
+  const nbtn = document.getElementById('pnext');
+  if (nbtn) nbtn.addEventListener('click', () => { if (!cur || !cur.next) return; onEvent('tap', { screen: cur.id, hotspot: 'next-arrow', target: '오른쪽 화살표 (다음 화면)', to: cur.next }); hist.push(cur.id); show(cur.next, cur.id, '참여자 화살표'); });
+  /* 크게 보기의 html 화면(요금제 시트 등)은 프레임 폭 기준이라 화면 폭에 맞춰 확대 */
+  function bigZoom() { const h = scrEl.querySelector('.html.bigh'); if (h && study) h.style.zoom = (scrEl.clientWidth || study.frame.w) / study.frame.w; }
+  addEventListener('resize', bigZoom);
+  /* 자료 화면: 왼쪽 화살표로 바로 전 화면(next 가 지금 화면인 화면)으로 돌아감 */
+  function prevOf(sc) { if (!study || !sc) return ''; const p = (study.screens || []).find(x => x.next === sc.id); return p ? p.id : ''; }
+  const pbtn = document.getElementById('pprev');
+  if (pbtn) pbtn.addEventListener('click', () => { const to = prevOf(cur); if (!to) return; onEvent('tap', { screen: cur.id, hotspot: 'prev-arrow', target: '왼쪽 화살표 (이전 화면)', to }); hist.push(cur.id); show(to, cur.id, '참여자 화살표'); });
+  scrEl.addEventListener('wheel', e => wheelLike(e.deltaY, e), { passive: false });
+  let ty = null;
+  scrEl.addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
+  scrEl.addEventListener('touchmove', e => { if (ty == null) return; const dy = ty - e.touches[0].clientY; if (Math.abs(dy) > 10) { if (cur && cur.scrollTo && dy > 0) { wheelLike(dy, e); ty = null; } else if (!e.target.closest('.rg.mid')) { wheelLike(dy, e); ty = e.touches[0].clientY; } } }, { passive: false });
+  scrEl.addEventListener('click', e => {
+    if (!cur) return;
+    const rect = scrEl.getBoundingClientRect(), k = rect.width / study.frame.w, rg = e.target.closest('.rg');
+    const rr = rg ? rg.getBoundingClientRect() : rect;
+    const x = Math.round((e.clientX - rect.left) / k), y = Math.round((e.clientY - rr.top) / k + (rg ? rg.scrollTop + +rg.dataset.off : 0));
+    const hb = e.target.closest('.hot');
+    const htmlBtn = e.target.closest('[data-go],[data-tap]');
+    /* 진행자가 넘기는 화면(control: 'moderator'): 누른 곳만 기록하고 이동·안내 없음 */
+    if (cur.control === 'moderator' && !(hb && cur.hotspots[+hb.dataset.i].free)) { const h = hb ? cur.hotspots[+hb.dataset.i] : null; onEvent(hb ? 'tap' : 'miss', { screen: cur.id, hotspot: h ? h.id : '', target: (h ? h.label || h.id : '(빈 곳)') + ' (진행자 조작 화면)', x, y, locked: true }); return; }
+    if (hb) {
+      const h = cur.hotspots[+hb.dataset.i];
+      const na = !h.to && !h.silent;
+      onEvent('tap', { screen: cur.id, hotspot: h.id, target: (h.label || h.id) + (na ? ' (구현 안 된 기능)' : ''), x, y, to: h.to === '__back' ? '뒤로' : h.to || '', na });
+      if (h.to) go(h.to, h.fallback);
+      else if (na) naToast(h.message || study.unavailableText || '이번 테스트에서는 구현되지 않은 기능이에요.');
+    } else if (htmlBtn) {
+      onEvent('tap', { screen: cur.id, hotspot: htmlBtn.dataset.tap || htmlBtn.dataset.go, target: htmlBtn.textContent.trim().slice(0, 40), x, y, to: htmlBtn.dataset.go || '' });
+      if (htmlBtn.dataset.go) go(htmlBtn.dataset.go);
+    } else onEvent('miss', { screen: cur.id, target: '(빈 곳)', x, y });
+  });
+  return {
+    load(s, start) { study = s; hist = []; startId = start || (s.screens[0] || {}).id; window.__utPre = (s.screens || []).filter(sc => sc.image).map(sc => { const im = new Image(); im.decoding = 'async'; im.src = s.folder + sc.image; return im; }); show(start || (s.screens[0] || {}).id); },
+    goTo(id) { if (!cur || cur.id === id) return; hist.push(cur.id); show(id, cur.id, '진행자'); },
+    current() { return cur ? cur.id : null; },
+    setDebug(v) { debug = v; if (cur) scrEl.classList.toggle('debug', v); },
+    pause() { apStop(); apResume = null; const rb = document.getElementById('preplay'); if (rb) rb.hidden = true; },
+    clear() { apStop(); apResume = null; const rb = document.getElementById('preplay'); if (rb) rb.hidden = true; cur = null; scrEl.innerHTML = ''; const nb = document.getElementById('pnext'); if (nb) nb.hidden = true; const pb = document.getElementById('pprev'); if (pb) pb.hidden = true; },
+  };
+}
+
+/* ===================== 시작 ===================== */
+const route = (location.hash.match(/^#join-([a-z0-9]{4,8})$/i) || []);
+loadStudies().then(() => {
+  if (!STUDIES.length) { document.body.innerHTML = '<p style="padding:30px">불러온 연구가 없어요. studies/registry.js 에 연구 폴더 이름을 적어 주세요.</p>'; return; }
+  if (route[1]) participant(route[1].toLowerCase()); else moderator();
+});
+
+/* =====================================================================
+   참여자 화면
+   ===================================================================== */
+function participant(code) {
+  $('#part').hidden = false; document.title = '인터뷰 참여 화면';
+  const tok = Math.random().toString(36).slice(2, 8);
+  let seq = 0, state = { rev: 0 }, buf = [], sub = null, lastHeard = 0, study = null, localAns = {};
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('iv-' + code) : null;
+  const enc = new TextEncoder(), bytes = o => enc.encode(JSON.stringify(o)).length;
+  let DBp = null;
+  const send = (type, ev, det) => {
+    const d = Object.assign({}, det); if (d.target) d.target = String(d.target).slice(0, 60);
+    const e = { k: tok + ':' + (++seq), ak: state.ak, type, ev, det: d };
+    if (bc) bc.postMessage({ type: 'ev', ev: e });
+    buf.push(e); while (buf.length && bytes(buf) > 2800) buf.shift();   // presence는 4KB(바이트) 한도. 한글은 3바이트라 글자 수가 아니라 바이트로 잼
+    if (sub) sub.presence({ role: 'participant', tok, at: Date.now(), evs: buf }).catch(() => {});
+    // 백업 채널: db에도 한 건씩 남김 (진행자가 세션별로 받아 감)
+    if (DBp && state.ak) { try { DBp.collection('live/' + code + '/ev').doc(e.k.replace(/[^a-z0-9]/gi, '_')).set(Object.assign({ sid: String(state.ak).split(':')[0], at: Date.now() }, e)).catch(() => {}); } catch (x) {} }
+  };
+  const player = Player($('#scr'), (ev, det) => { if (state.phase === 'task') send('ev', ev, det); });
+  function fit() {
+    if (!study) return;
+    if (study.fullImage && $('#part').classList.contains('big')) { $('#device').style.cssText = ''; $('#devwrap').style.cssText = ''; return; }
+    const W = study.frame.w, Hh = study.frame.h;
+    const k = Math.min(1, (innerHeight - $('.pbar').offsetHeight - 44) / Hh, (innerWidth - 44) / W);
+    $('#device').style.cssText = `width:${W}px;height:${Hh}px;transform:scale(${k})`;
+    $('#devwrap').style.cssText = `width:${W * k}px;height:${Hh * k}px`;
+    $('#pveil').style.borderRadius = 48 * k + 'px';
+  }
+  addEventListener('resize', fit);
+  function apply(st) {
+    if (!st || !(st.rev > state.rev)) return;
+    const prev = state; state = st; lastHeard = Date.now(); conn();
+    if (st.studyId && (!study || study.id !== st.studyId)) { study = STUDIES.find(s => s.id === st.studyId) || null; fit(); }
+    player.setDebug(!!st.debug);
+    const veil = $('#pveil');
+    $('#ptalk').hidden = true; $('#pscore').hidden = true; $('#devwrap').hidden = false; $('#pq').hidden = false;
+    const screenOnly = study && study.participantView === 'screen-only';
+    $('.pbar').hidden = screenOnly || !!(study && study.autoplay && st.phase === 'task'); $('#part').classList.toggle('only', !!screenOnly); $('#part').classList.toggle('big', !!(study && study.fullImage && st.phase === 'task')); $('#pthink').hidden = st.phase !== 'task'; requestAnimationFrame(fit);
+    $('#pcount').textContent = st.total ? `${st.idx} / ${st.total}` : '';
+    if (st.phase !== 'task') player.pause();
+    if (st.phase === 'task') {
+      $('#pq').textContent = st.text || '';
+      veil.hidden = true;
+      const keep = st.keep && prev.phase === 'task' && prev.ak === st.keepFrom;
+      if (!keep && (st.ak !== prev.ak || prev.phase !== 'task')) { if (st.ak !== prev.ak) buf = []; if (study) player.load(study, st.goto || st.start); }
+      else if (st.goto && st.gotoSeq !== prev.gotoSeq) player.goTo(st.goto);
+    } else if (st.phase === 'talk') {
+      $('#pq').textContent = ''; $('#pq').hidden = true;
+      $('#devwrap').hidden = true; $('#ptalk').hidden = !st.text && screenOnly; $('#ptalkText').textContent = st.text || '잠시 이야기를 나눠요';
+    } else if (st.phase === 'scores') {
+      $('#devwrap').hidden = true; $('#pq').textContent = '아래 질문에 답해 주세요.';
+      if (st.ak !== prev.ak || st.scoreSeq !== prev.scoreSeq) localAns = {};
+      if (st.ak !== prev.ak) localAns = {};
+      renderQ();
+    } else {
+      veil.hidden = false; player.clear();
+      if (st.phase === 'between') { $('#pq').textContent = '잘하셨어요. 진행자의 안내를 기다려 주세요.'; veil.textContent = '진행자의 안내를 기다려 주세요.'; }
+      else if (st.phase === 'done') { $('#pcount').textContent = ''; $('#pq').textContent = '모두 마쳤어요. 고맙습니다.'; veil.textContent = '모두 마쳤어요. 고맙습니다.'; }
+      else { $('#pq').textContent = '진행자가 시작하면 여기에 안내가 보여요.'; veil.textContent = '곧 시작해요.'; }
+    }
+  }
+  function renderQ() {
+    const qs = state.scores || [], ans = Object.assign({}, state.answered || {}, localAns);
+    const i = qs.findIndex(q => ans[q.key] == null);
+    $('#pscore').hidden = false;
+    if (i < 0) { $('#qcard').innerHTML = `<div class="qn" style="text-align:center">선택하신 점수</div>${qs.map(q => `<div style="text-align:center;display:grid;gap:4px">${qs.length > 1 ? `<div style="font-size:14px;color:var(--muted)">${esc(q.label || q.q)}</div>` : ''}<div style="font-size:72px;font-weight:800;line-height:1">${esc(ans[q.key])}<span style="font-size:24px;font-weight:700"> / 7</span></div></div>`).join('')}<div style="text-align:center;font-size:15px;color:var(--muted)">답해 주셔서 고맙습니다.</div>`; return; }
+    const q = qs[i];
+    $('#qcard').innerHTML = `<div class="qn">질문 ${i + 1} / ${qs.length}${q.ctx ? ` · ${esc(q.ctx)}` : ''}</div><div class="qq">${esc(q.q)}</div>
+      <div class="opts">${[1, 2, 3, 4, 5, 6, 7].map(v => `<button data-v="${v}" aria-label="${v}점">${v}</button>`).join('')}</div>
+      <div class="ends"><span>1 ${esc(q.min)}</span><span>7 ${esc(q.max)}</span></div>`;
+    $('#qcard').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { localAns[q.key] = +b.dataset.v; send('score', 'score', { key: q.key, v: +b.dataset.v }); renderQ(); });
+  }
+  function conn() {
+    const ok = Date.now() - lastHeard < 15000 || (state.rev && state.phase);
+    $('#pconn').textContent = ok ? '진행자와 연결됨' : '진행자 연결 기다리는 중';
+    if (!state.rev && Date.now() - bootAt > 10000) { $('#pq').textContent = '진행자 화면을 찾지 못했어요. 진행자 화면의 "참여자 화면 링크"와 같은 링크인지 확인해 주세요.'; }
+  }
+  const bootAt = Date.now();
+  setInterval(conn, 5000);
+  if (bc) bc.onmessage = e => { const m = e.data || {}; if (m.type === 'state') apply(m.state); };
+  const hello = () => { if (bc) bc.postMessage({ type: 'hello', tok }); if (sub) sub.presence({ role: 'participant', tok, at: Date.now(), evs: buf }).catch(() => {}); };
+  setInterval(hello, 3000); hello();
+  (async () => {
+    const db = await use('db'); DBp = db;
+    if (db) { try { db.doc('live/' + code).onSnapshot(s => { const v = s && (typeof s.data === 'function' ? s.data() : s); if (v) apply(v); }, () => {}); } catch (e) {} }
+    const room = await use('room');
+    if (room) { try { sub = await room.join('iv-' + code); sub.onPeers(ch => (ch.peers || []).forEach(p => { const pr = p.presence || {}; if (pr.role === 'mod' && pr.state) apply(pr.state); })); hello(); } catch (e) { sub = null; } }
+  })();
+}
+
+/* =====================================================================
+   진행자 화면
+   ===================================================================== */
+function moderator() {
+  $('#mod').hidden = false;
+  const newCode = () => Array.from({ length: 8 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+  const newSid = () => 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const keepCode = () => { try { let c = localStorage.getItem('iv-mod-code'); if (!/^[a-z0-9]{8}$/.test(c || '')) { c = newCode(); localStorage.setItem('iv-mod-code', c); } return c; } catch (e) { return newCode(); } };
+  let study = STUDIES[0], CODE = keepCode(), SID = newSid();
+  let S = fresh(), t0 = null, tick = null, SPK = '참여자', lastDone = null;
+  let DB = null, USER = null, DICT = null, DL = null, ROOM = null, SUB = null;
+  let bc = null, lastP = 0, seen = new Set(), REV = Date.now(), LIVE = { rev: REV, phase: 'idle' }, liveTimer = null, debug = false;
+  function fresh() { return { participant: { pid: '', name: '', age: '', note: '', extra: {} }, startedAt: null, endedAt: null, active: null, alias: {}, scoring: [], rows: [], steps: {}, order: [], plan: [] }; }
+  const now = () => (t0 == null ? null : (performance.now() - t0) / 1000);
+  const fmt = s => s == null || s === '' ? '-' : `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+  const clockNow = () => new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  const stepById = id => study.steps.find(s => s.id === id);
+  const planSteps = () => (S.plan.length ? S.plan : orderFor(study, $('#pid').value.trim().toUpperCase())).map(stepById).filter(Boolean);
+  const attempts = id => (S.steps[id] || (S.steps[id] = { attempts: [] })).attempts;
+  const lastAttempt = id => { const a = attempts(id); return a[a.length - 1] || null; };
+  const ak = (id, n) => SID + ':' + id + '#' + n;
+  const stepTag = st => `${st.title}${st.ver ? ' · ' + (VER[st.ver] || st.ver) : ''}`;
+  const sessCol = sid => `studies/${sid || study.id}/sessions`;
+
+  /* 진행 순서: fixed 또는 counterbalance (blocks 의 묶음 순서를 참여자 번호 홀짝으로 뒤집음) */
+  function orderFor(s, pid) {
+    const ids = s.steps.map(x => x.id);
+    if (s.order.mode !== 'counterbalance' || !s.order.blocks) return ids;
+    const n = parseInt(String(pid).replace(/\D/g, ''), 10) || 0;
+    const blocks = n % 2 === 0 ? s.order.blocks.slice().reverse() : s.order.blocks;
+    const inBlock = new Set(s.order.blocks.flat()); const seqIds = blocks.flat(); let k = 0;
+    return ids.map(id => inBlock.has(id) ? seqIds[k++] : id);
+  }
+
+  // ── 연구 선택 ──
+  $('#study').innerHTML = STUDIES.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
+  function setStudy(id) {
+    study = STUDIES.find(s => s.id === id) || STUDIES[0];
+    $('#studyDesc').textContent = study.desc || '';
+    /* 질문 체크리스트에서 받는 참여자 항목(field)·참여자 메모(pnote)는 세션 준비에서 숨김 */
+    const inChk = study.steps.flatMap(st => (st.checklist || []).map(c => typeof c === 'string' ? { label: c } : c));
+    const movedF = new Set(inChk.map(c => c.field).filter(Boolean)), movedNote = inChk.some(c => c.pnote);
+    $('#pnote').closest('label').hidden = movedNote;
+    $('#pextra').innerHTML = study.participantFields.map(f => f.type === 'select'
+      ? `<label class="${f.wide ? 'wide' : ''}" ${movedF.has(f.id) ? 'hidden' : ''}>${esc(f.label)}${f.required ? ' <b class="req">*</b>' : ''}<select data-pf="${esc(f.id)}"><option value="">선택</option>${f.options.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>`
+      : `<label class="${f.wide ? 'wide' : ''}" ${movedF.has(f.id) ? 'hidden' : ''}>${esc(f.label)}<input data-pf="${esc(f.id)}" autocomplete="off"></label>`).join('');
+    $('#marks').innerHTML = study.marks.map(m => `<button data-mark="${esc(m)}">${esc(m)}</button>`).join('');
+    $('#assist').innerHTML = study.assist.map(a => `<button data-assist="${a.level}"><b>도움 ${a.level}</b><span>${esc(a.label)}</span></button>`).join('');
+    $('#orderNote').textContent = study.order.mode === 'counterbalance' ? '진행 순서: 섞기. 참여자 번호가 짝수면 묶음 순서를 뒤집어요. 실제 진행 순서는 세션마다 저장돼요.' : '진행 순서: 고정. 실제로 진행한 순서는 세션마다 저장돼요.';
+    lint(); dupFor = ''; renderSteps(); renderSummary(); renderHeat(); checkDup();
+  }
+  $('#study').onchange = e => setStudy(e.target.value);
+  /* 참여자 화면 안내 문구 점검: 연구 설정의 bannedWords */
+  function lint() {
+    const bad = []; (study.steps || []).forEach(st => (study.bannedWords || []).forEach(w => { if ((st.participantText || '').includes(w)) bad.push(`${st.title}: "${w}"`); }));
+    $('#lintWarn').hidden = !bad.length; $('#lintWarn').textContent = '참여자 화면 안내 문구에 쓰지 않기로 한 단어가 있어요 → ' + bad.join(', ');
+  }
+
+  // ── 참여자 정보 ──
+  const PID_RE = /^[A-Za-z]{0,3}\d{1,4}$/;
+  function readInfo() {
+    const extra = {}; document.querySelectorAll('[data-pf]').forEach(el => extra[el.dataset.pf] = el.value);
+    S.participant = { pid: $('#pid').value.trim().toUpperCase(), name: $('#pname').value.trim(), age: $('#page').value, note: $('#pnote').value.trim(), extra };
+  }
+  let dupFor = '', dupHit = null, dupArmed = false;
+  async function checkDup() {
+    readInfo(); const p = S.participant.pid; dupArmed = false;
+    $('#btnStart').disabled = t0 != null;
+    if (!p || !DB) { $('#dupWarn').hidden = true; return; }
+    const key = study.id + '|' + p; if (key === dupFor) return; dupFor = key;
+    try { const snap = await DB.collection(sessCol()).where('pid', '==', p).limit(5).get();
+      if (dupFor !== key) return;
+      dupHit = snap.docs.map(d => d.data());
+      $('#dupWarn').hidden = !dupHit.length;
+      if (dupHit.length) $('#dupWarn').textContent = `${p}번 참여자 세션이 이 연구에 이미 ${dupHit.length}개 있어요 (${dupHit.map(s => fmtDate(s.startedAt)).join(', ')}). 번호를 확인해 주세요. 그대로 진행하려면 [세션 시작]을 두 번 누르세요.`;
+    } catch (e) { dupHit = null; }
+  }
+  $('#setup').addEventListener('input', () => { checkDup(); if (S.startedAt) save(); });
+  $('#setup').addEventListener('change', () => { checkDup(); readInfo(); stepsKey = ''; renderSteps(); if (S.startedAt) save(); });
+  $('#pid').addEventListener('blur', () => { $('#pid').value = $('#pid').value.trim().toUpperCase(); renderSteps(); });
+
+  // ── 참여자 링크·연결 ──
+  const plink = () => `${ARTIFACT_URL}#join-${CODE}`;
+  $('#copyLink').onclick = () => { try { navigator.clipboard.writeText(plink()).then(() => say('링크를 복사했어요'), () => say('복사가 막혀 있어요. 링크를 직접 선택해 복사해 주세요')); } catch (e) { say('링크를 직접 선택해 복사해 주세요'); } };
+  function connUI() { const on = Date.now() - lastP < 9000; $('#conn').className = 'conn' + (on ? ' on' : ''); $('#conn span').textContent = on ? '참여자 화면 연결됨' : '참여자 화면 연결 안 됨'; }
+  setInterval(connUI, 2000);
+  let evCount = 0, lastEvAt = 0;
+  function onPart(e) {
+    lastP = Date.now();
+    if (!e || !e.k || seen.has(e.k)) return; seen.add(e.k);
+    const d = e.det || {};
+    if (e.type === 'score') { const [sid, sn, q] = String(d.key || '').split('|'); if ((S.scoring || []).some(x => x.id === sid && x.n === +sn)) setScore(sid, q, d.v, '참여자', +sn); return; }
+    const curAk = S.active ? ak(S.active.id, S.active.n) : null;
+    if (!curAk || (e.ak !== curAk && S.alias[e.ak] !== curAk)) return;
+    evCount++; lastEvAt = Date.now();
+    add('자동', e.ev, d);
+  }
+  function openBridge() {
+    if (bc) bc.close();
+    bc = 'BroadcastChannel' in window ? new BroadcastChannel('iv-' + CODE) : null;
+    if (bc) bc.onmessage = e => { const m = e.data || {}; if (m.type === 'hello') { lastP = Date.now(); connUI(); bc.postMessage({ type: 'state', state: LIVE }); } else if (m.type === 'ev') onPart(m.ev); };
+    if (ROOM) { if (SUB) SUB.leave().catch(() => {}); SUB = null;
+      ROOM.join('iv-' + CODE).then(r => { SUB = r; if (LIVE && LIVE.rev) r.presence({ role: 'mod', state: LIVE }).catch(() => {}); r.onPeers(ch => { ch.peers.forEach(p => { const pr = p.presence || {}; if (pr.role !== 'participant' || p.sameTab) return; lastP = Date.now(); (pr.evs || []).forEach(onPart); }); connUI(); }); }).catch(() => {});
+    }
+    $('#plink').textContent = plink();
+    if (evUnsub) { try { evUnsub(); } catch (x) {} evUnsub = null; }
+    if (DB) { try { evUnsub = DB.collection('live/' + CODE + '/ev').where('sid', '==', SID).onSnapshot(snap => { (snap.docs || []).forEach(d => onPart(typeof d.data === 'function' ? d.data() : d)); }, () => {}); } catch (x) {} }
+  }
+  let evUnsub = null;
+  function pushLive(patch) {
+    LIVE = Object.assign({ studyId: study.id, debug }, patch, { rev: ++REV });
+    if (bc) bc.postMessage({ type: 'state', state: LIVE });
+    /* 빠른 길: room presence로 바로 보냄 (4KB 한도 안일 때). db는 느린 대신 확실한 길 */
+    if (SUB) { try { SUB.presence({ role: 'mod', state: LIVE }).catch(() => {}); } catch (e) {} }
+    clearTimeout(liveTimer); liveTimer = setTimeout(() => { if (DB) DB.doc('live/' + CODE).set(LIVE).catch(() => {}); }, 30);
+  }
+  $('#hotDebug').onchange = e => { debug = e.target.checked; pushLive(Object.assign({}, LIVE)); };
+
+  // ── 기록 ──
+  function add(src, ev, d = {}) {
+    if (t0 == null) return null;
+    const a = S.active, st = a ? stepById(a.id) : null;
+    const r = { t: +now().toFixed(1), clock: clockNow(), step: st ? stepTag(st) : '', stepId: st ? st.id : '', attempt: a ? a.n : '', src, ev, screen: d.screen || '', target: d.target || '', who: d.who || '' };
+    ['hotspot', 'to', 'from', 'x', 'y', 'na', 'via', 'locked'].forEach(k => { if (d[k] != null && d[k] !== '' && d[k] !== false) r[k] = d[k]; });
+    S.rows.push(r);
+    if (src === '자동') checkChain();
+    save(); renderLog(); renderSteps(true); renderSummary(); renderHeat();
+    return r;
+  }
+  const rowsOf = (id, n) => S.rows.filter(r => r.stepId === id && r.attempt === n);
+  const ctxOf = (id, at) => ({ rows: at ? rowsOf(id, at.n).filter(r => r.src === '자동') : [], manual: at ? at.manual || {} : {}, ended: !!(at && at.end != null) });
+
+  // ── 세션 ──
+  $('#btnStart').onclick = () => {
+    readInfo();
+    const need = m => { $('#needWarn').hidden = false; $('#needWarn').textContent = m; $('#setup').scrollIntoView({ block: 'start', behavior: 'smooth' }); say(m); };
+    if (!S.participant.pid) { need('세션을 시작하려면 참여자 번호를 적어 주세요 (예: P01).'); $('#pid').focus(); return; }
+    if (!PID_RE.test(S.participant.pid)) { need('참여자 번호는 P01처럼 영문 1~3자와 숫자로 적어 주세요.'); $('#pid').focus(); return; }
+    const miss = study.participantFields.filter(f => f.required && !S.participant.extra[f.id]);
+    if (miss.length) { need(`세션을 시작하려면 '${miss[0].label}' 항목을 골라 주세요.`); const el = document.querySelector(`[data-pf="${miss[0].id}"]`); if (el) el.focus(); return; }
+    $('#needWarn').hidden = true;
+    if (dupHit && dupHit.length && !dupArmed) { dupArmed = true; $('#btnStart').textContent = '한 번 더 누르면 시작'; setTimeout(() => { dupArmed = false; $('#btnStart').textContent = '세션 시작'; }, 4000); return; }
+    $('#btnStart').textContent = '세션 시작';
+    if (DICT && !DICT.active()) toggleDict(); // 클릭 안에서 바로 시작
+    S.plan = orderFor(study, S.participant.pid);
+    t0 = performance.now(); S.startedAt = new Date().toISOString();
+    $('#btnStart').disabled = true; $('#btnStop').disabled = false; $('#study').disabled = true; $('#pid').disabled = true;
+    tick = setInterval(() => { $('#clock').textContent = fmt(now()); renderSteps(true); }, 250);
+    add('관찰', '세션 시작', { target: `${study.title} · ${S.participant.pid}` });
+    pushLive({ phase: 'idle' });
+    const first = planSteps()[0]; if (first && first.type === 'talk' && whenOf(first).ok) startStep(first.id); else renderSteps();
+  };
+  $('#btnStop').onclick = () => {
+    if (S.active) finishStep('중단');
+    add('관찰', '세션 종료');
+    clearInterval(tick); stopDict(); S.endedAt = new Date().toISOString();
+    $('#btnStop').disabled = true; pushLive({ phase: 'done' }); flush(); renderSteps();
+    say('세션을 마쳤어요. 기록은 자동 저장됐어요');
+  };
+
+  // ── 단계 진행 ──
+  /* 진행자가 참여자 화면 넘기기 */
+  const curScreenOf = (st, at) => { const r = at ? rowsOf(st.id, at.n).filter(x => x.src === '자동' && x.ev === 'screen').slice(-1)[0] : null; return r ? r.screen : (at && at.goto) || st.start; };
+  /* ── 화면 리모컨: 과제별 화면을 순서대로. 누르면 참여자 화면이 바로 그 화면으로 (과제가 안 켜져 있으면 그 과제를 시작) ── */
+  function remoteGroups() {
+    return planSteps().filter(st => st.type === 'task' && st.start).map(st => { const pre = String(st.start).split('_')[0] + '_';
+      return { st, ids: study.screens.filter(sc => sc.id.startsWith(pre)).map(sc => sc.id) }; });
+  }
+  function remoteState() {
+    const a = S.active, st = a ? stepById(a.id) : null;
+    if (!st || st.type !== 'task') return { st: null, cur: null };
+    return { st, cur: curScreenOf(st, lastAttempt(st.id)) };
+  }
+  function renderRemote() {
+    const el = $('#remote'); if (!el) return;
+    const gs = remoteGroups(), { st, cur } = remoteState();
+    const g = st ? gs.find(x => x.st.id === st.id) : null, i = g ? g.ids.indexOf(cur) : -1;
+    const prev = g && i > 0 ? g.ids[i - 1] : '', next = g ? (i < 0 ? g.ids[0] : g.ids[i + 1] || '') : (gs[0] ? gs[0].ids[0] : '');
+    const nextStep = g ? st.id : (gs[0] ? gs[0].st.id : '');
+    const sc = cur ? study.screenMap[cur] || {} : null;
+    const html = `<h3>화면 리모컨 <span style="color:#888;font-weight:500">${t0 == null ? '세션 전' : ''}</span></h3>
+      <div class="rnow">${cur ? `지금 참여자 화면<b>${esc(cur)}</b>${esc(sc.name || '')}` : '진행 중인 과제가 없어요. 아래 화면을 누르면 그 과제가 시작돼요.'}</div>
+      <div class="rnav"><button data-rgo="${esc(st ? st.id : '')}|${esc(prev)}" ${prev ? '' : 'disabled'}>◀</button><button class="nx" data-rgo="${esc(nextStep)}|${esc(next)}" ${next && t0 != null && !S.endedAt ? '' : 'disabled'}>다음 ▶</button></div>
+      <div class="rlist">${gs.map(x => `<div class="rg">${esc(x.st.title)}</div>${x.ids.map((id, k) => `<button data-rgo="${esc(x.st.id)}|${esc(id)}" aria-current="${!!(st && st.id === x.st.id && cur === id)}" title="${esc((study.screenMap[id] || {}).name || '')}"><i>${k + 1}</i><span>${esc(id)} · ${esc((study.screenMap[id] || {}).name || '')}</span></button>`).join('')}`).join('')}</div>
+      <div class="rhint">참여자가 직접 누르면 여기도 따라 바뀌어요.</div>`;
+    if (el._h !== html) { const sy = (el.querySelector('.rlist') || {}).scrollTop || 0; el._h = html; el.innerHTML = html; const l = el.querySelector('.rlist'); if (l) l.scrollTop = sy; }
+  }
+  function remoteGo(stepId, id) {
+    if (t0 == null) return say('먼저 [세션 시작]을 눌러 주세요');
+    if (S.endedAt || !id) return;
+    if (!S.active || S.active.id !== stepId) {
+      if (S.active) finishStep(isTalk(S.active.id) ? '끝' : (lastAttempt(S.active.id).result || ''), true);
+      if (attempts(stepId).length) resumeStep(stepId); else startStep(stepId, true);
+    }
+    const { cur } = remoteState(); if (cur !== id) gotoScreen(id);
+    save(); renderSteps(); renderSummary(); renderRemote();
+  }
+  $('#remote').addEventListener('click', e => { const b = e.target.closest('[data-rgo]'); if (!b || b.disabled) return; const [sid, id] = b.dataset.rgo.split('|'); remoteGo(sid, id); });
+  /* 이미 한 번 한 과제를 리모컨으로 다시 띄우면: 새 시도를 만들지 않고 마지막 시도에 이어서 기록 */
+  function resumeStep(id) {
+    const st = stepById(id), at = lastAttempt(id); if (!at) return startStep(id, true);
+    at.end = null; at.resumed = (at.resumed || 0) + 1; S.active = { id, n: at.n };
+    add('관찰', '단계 이어서', { target: `${stepTag(st)} · 시도 ${at.n} (리모컨으로 다시 띄움)` });
+    pushLive(liveFor(st, at));
+  }
+  function gotoScreen(id) {
+    const a = S.active; if (!a) return say('진행 중인 과제가 없어요');
+    const st = stepById(a.id); if (st.type !== 'task') return;
+    const at = lastAttempt(a.id); at.goto = id;
+    const base = LIVE.phase === 'task' && LIVE.stepId === st.id ? LIVE : liveFor(st, at);
+    pushLive(Object.assign({}, base, { goto: id, gotoSeq: (LIVE.gotoSeq || 0) + 1 }));
+    S.rows.push({ t: +now().toFixed(1), clock: clockNow(), step: stepTag(st), stepId: st.id, attempt: at.n, src: '진행', ev: '화면 넘김', screen: id, target: (study.screenMap[id] || {}).name || id, who: '진행자' });
+    save(); renderLog();
+  }
+  function liveFor(st, at, phase) {
+    const plan = planSteps(), idx = plan.findIndex(x => x.id === st.id) + 1;
+    const base = { stepId: st.id, ak: ak(st.id, at.n), idx, total: plan.length, text: (st.participantText || '').replace(/OOO님/g, (S.participant.name || '선생') + '님') };
+    if (st.type === 'talk') return Object.assign(base, { phase: 'talk' });
+    return Object.assign(base, { phase: 'task', start: st.start });
+  }
+  /* 점수 질문: items = [{id, n}] (이어진 과제는 앞 과제 질문까지 함께) */
+  let scoreSeq = 0;
+  function scoresLive(items) {
+    const plan = planSteps(), qs = [], answered = {};
+    items.forEach(({ id, n, only }) => { const st = stepById(id), at = attempts(id).find(a => a.n === n); if (!st || !at) return;
+      st.scores.filter(q => !only || only.includes(q)).forEach(q => { const d = study.scores[q]; if (!d || !d.q) return; const key = `${id}|${n}|${q}`;
+        qs.push({ key, q: d.q, label: d.label, min: d.min, max: d.max, ctx: items.length > 1 ? st.scoreContext || st.title : '' }); if (at.scores[q]) answered[key] = at.scores[q].v; }); });
+    const last = items[items.length - 1] || {};
+    return { phase: 'scores', stepId: last.id, ak: 'scores:' + SID + ':' + items.map(x => x.id + '#' + x.n + (x.only ? '/' + x.only.join('+') : '')).join(','), scoreSeq: ++scoreSeq, idx: plan.findIndex(x => x.id === last.id) + 1, total: plan.length, scores: qs, answered };
+  }
+  /* 대화 중 질문 하나의 점수만 참여자 화면에 띄우기 / 닫기 */
+  function showScoreQ(id, q) {
+    const at = ensureAt(id); if (!at) return;
+    S.scoring = [{ id, n: at.n, only: [q] }]; pushLive(scoresLive(S.scoring));
+    say('참여자 화면에 점수 질문을 띄웠어요');
+  }
+  function closeScores() {
+    const a = S.active; S.scoring = [];
+    if (a) pushLive(liveFor(stepById(a.id), lastAttempt(a.id))); else pushLive({ phase: 'between' });
+    say('참여자 화면을 원래대로 돌렸어요');
+  }
+  /* 대화 단계는 시작 버튼 없이: 질문에 답을 적거나 체크·점수·메모를 하면 그 단계가 자동으로 진행 중이 돼요 */
+  const isTalk = id => (stepById(id) || {}).type === 'talk';
+  function ensureAt(id) {
+    const at = lastAttempt(id); if (at) return at;
+    if (t0 == null || S.endedAt) { say('먼저 [세션 시작]을 눌러 주세요'); return null; }
+    if (!isTalk(id)) { say('먼저 이 단계를 시작해 주세요'); return null; }
+    startStep(id, true); return lastAttempt(id);
+  }
+  function startStep(id, quiet) {
+    if (t0 == null) { say('먼저 [세션 시작]을 눌러 주세요'); return; }
+    if (S.active && S.active.id !== id) finishStep(isTalk(S.active.id) ? '끝' : '중단', quiet);
+    const st = stepById(id), list = attempts(id), n = list.length + 1;
+    const at = { n, start: now(), end: null, result: '', startedAt: new Date().toISOString(), assists: [], notes: [], scores: {}, evals: {}, checklist: {}, manual: {} };
+    list.push(at); S.active = { id, n };
+    S.order.push({ stepId: id, attempt: n, ver: st.ver || '', clock: clockNow() });
+    add('관찰', '단계 시작', { target: `${stepTag(st)} · 시도 ${n}` });
+    pushLive(liveFor(st, at)); if (!quiet) renderSteps(); heatSel = '';
+  }
+  function finishStep(result, quiet) {
+    const a = S.active; if (!a) return;
+    const at = lastAttempt(a.id); if (!at || at.end != null) return;
+    const st = stepById(a.id);
+    at.end = now(); at.result = result;
+    add('관찰', '단계 끝', { target: result });
+    S.active = null; lastDone = a;
+    // 과제 단계: 끝나면 참여자 화면에 점수 질문
+    // 자동으로 이어져 온 과제면 앞 과제의 점수 질문도 함께
+    const items = []; let cur = at, cid = a.id;
+    while (cur) { if (stepById(cid).scores.length && (cur === at || cur.scoresPending)) items.unshift({ id: cid, n: cur.n }); cur.scoresPending = false;
+      if (!cur.chainFrom) break; const [pid, pn] = cur.chainFrom.split('#'); cid = pid; cur = attempts(pid).find(x => x.n === +pn); }
+    if (st.type === 'task' && items.length && result !== '중단') { S.scoring = items; pushLive(scoresLive(items)); }
+    else pushLive({ phase: 'between', idx: planSteps().findIndex(x => x.id === a.id) + 1, total: planSteps().length });
+    save(); if (!quiet) renderSteps(); renderSummary();
+  }
+  /* 이어지는 과제(continueFrom): 앞 과제 중 조건을 채우면 앞 과제를 그 시각에 끝내고(판정은 나중에) 화면 그대로 다음 과제로 */
+  function checkChain() {
+    const a = S.active; if (!a) return;
+    const nx = study.steps.find(x => x.continueFrom && x.continueFrom.step === a.id && (!S.plan.length || S.plan.includes(x.id)));
+    if (!nx) return;
+    const at = lastAttempt(a.id);
+    if (!at || at.end != null || !evalCond(nx.continueFrom.when, ctxOf(a.id, at))) return;
+    const st = stepById(a.id), lastScr = rowsOf(a.id, a.n).filter(r => r.src === '자동' && r.ev === 'screen').slice(-1)[0];
+    at.end = now(); at.autoEnded = true; at.scoresPending = st.scores.length > 0;
+    add('관찰', '단계 끝', { target: `${nx.title}(으)로 자동으로 이어짐 · 판정 대기` });
+    lastDone = a;
+    const list = attempts(nx.id), n = list.length + 1, fromAk = ak(a.id, a.n), fromKey = a.id + '#' + a.n;
+    const nat = { n, start: now(), end: null, result: '', startedAt: new Date().toISOString(), assists: [], notes: [], scores: {}, evals: {}, checklist: {}, manual: {}, chainFrom: fromKey };
+    list.push(nat); S.active = { id: nx.id, n }; S.alias[fromAk] = ak(nx.id, n);
+    S.order.push({ stepId: nx.id, attempt: n, ver: nx.ver || '', clock: clockNow(), chained: true });
+    add('관찰', '단계 시작', { target: `${stepTag(nx)} · 시도 ${n} (화면 그대로 이어서)` });
+    if (lastScr) add('자동', 'screen', { screen: lastScr.screen, target: lastScr.target });
+    pushLive(Object.assign(liveFor(nx, nat), { keep: true, keepFrom: fromAk }));
+    say(`${st.title} 끝 → ${nx.title}(으)로 자동으로 이어졌어요. ${st.title} 판정은 나중에 골라 주세요`);
+  }
+  /* 끝난 시도의 판정을 나중에 고르거나 바꿈 */
+  function judge(id, result) {
+    const at = lastAttempt(id); if (!at || at.end == null) return;
+    const st = stepById(id); at.result = result;
+    S.rows.push({ t: now() == null ? '' : +now().toFixed(1), clock: clockNow(), step: stepTag(st), stepId: id, attempt: at.n, src: '관찰', ev: '판정', screen: '', target: result, who: '진행자' });
+    save(); renderLog(); renderSteps(); renderSummary();
+  }
+  function skipStep(id, reason) {
+    if (t0 == null) return say('먼저 [세션 시작]을 눌러 주세요');
+    if (S.active) finishStep('중단');
+    const list = attempts(id), n = list.length + 1;
+    list.push({ n, start: now(), end: now(), result: '건너뜀', skipReason: reason, startedAt: new Date().toISOString(), assists: [], notes: [], scores: {}, evals: {}, checklist: {}, manual: {} });
+    S.order.push({ stepId: id, attempt: n, ver: stepById(id).ver || '', clock: clockNow(), skipped: true });
+    S.active = { id, n }; add('진행', '단계 건너뜀', { target: reason, who: '진행자' }); S.active = null;
+    save(); renderSteps(); renderSummary();
+  }
+  function showScores(ids) {
+    const items = String(ids).split(',').map(id => { const at = lastAttempt(id); return at ? { id, n: at.n } : null; }).filter(Boolean);
+    if (!items.length) return;
+    S.scoring = items; pushLive(scoresLive(items));
+    say('참여자 화면에 점수 질문을 띄웠어요');
+  }
+  function nextStep() {
+    const plan = planSteps(), cur = S.active ? S.active.id : lastDone ? lastDone.id : null;
+    const i = cur ? plan.findIndex(x => x.id === cur) : -1;
+    const nx = plan.slice(i + 1).find(x => !attempts(x.id).length) || plan[i + 1];
+    if (!nx) { say('마지막 단계예요. [세션 종료]를 눌러 주세요'); return; }
+    if (S.active) finishStep(stepById(S.active.id).type === 'talk' ? '끝' : '중단');
+    const w = whenOf(nx);
+    if (!w.ok) { const card = document.querySelector(`[data-step="${nx.id}"]`); if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' }); say(`다음 단계(${nx.title})는 건너뛰기 권장이에요. 카드에서 건너뛰거나 시작해 주세요`); return; }
+    startStep(nx.id);
+  }
+  function setScore(id, q, v, by, n) {
+    const at = (n ? attempts(id).find(a => a.n === n) : null) || (by === '참여자' ? lastAttempt(id) : ensureAt(id));
+    if (!at) return;
+    at.scores[q] = { v, by, clock: clockNow() };
+    const st = stepById(id), qq = study.scores[q] || {};
+    S.rows.push({ t: now() == null ? '' : +now().toFixed(1), clock: clockNow(), step: stepTag(st), stepId: id, attempt: at.n, src: by === '참여자' ? '참여자' : '관찰', ev: '점수', screen: '', target: `${qq.label || q} ${v}점`, who: by });
+    if (LIVE.phase === 'scores' && (S.scoring || []).some(x => x.id === id && x.n === at.n)) { const keep = scoreSeq; pushLive(Object.assign(scoresLive(S.scoring), { scoreSeq: keep })); scoreSeq = keep; }
+    save(); renderLog(); renderSteps(true); renderSummary();
+  }
+  function askRestart(id) {
+    const st = stepById(id), n = attempts(id).length;
+    $('#confirmText').textContent = `「${stepTag(st)}」 단계를 다시 시작할까요? 지금까지 기록한 시도 ${n}은 지우지 않고 따로 보관하고, 이번 시도는 시도 ${n + 1}로 새로 기록해요.`;
+    $('#confirm').hidden = false; $('#confirmYes').focus();
+    $('#confirmYes').onclick = () => { $('#confirm').hidden = true; startStep(id); };
+  }
+  $('#confirmNo').onclick = () => { $('#confirm').hidden = true; };
+  $('#confirm').addEventListener('keydown', e => { if (e.key === 'Escape') $('#confirm').hidden = true; });
+
+  /* 진행 조건(when): 앞 단계의 마지막 시도 기록으로 판단 */
+  function whenOf(st) {
+    if (!st.when) return { ok: true };
+    if (st.when.field) { const v = (S.participant.extra || {})[st.when.field]; return { ok: !v || st.when.is.includes(v), why: st.when.label || '해당 그룹이 아니에요' }; }
+    const ref = st.when.step, at = lastAttempt(ref);
+    const ok = at ? evalCond(st.when.cond, ctxOf(ref, at)) : false;
+    return { ok, why: st.when.label || '진행 조건을 채우지 못했어요' };
+  }
+
+  // ── 진행자 대사 ──
+  const sayOf = v => { if (!v) return ''; if (typeof v === 'string') return v; const g = (S.participant.extra || {})[study.groupBy]; return g && v[g] ? v[g] : Object.entries(v).map(([k, x]) => `(${k}) ${x}`).join(' / '); };
+  const norm = v => String(v || '').replace(/\s+/g, ' ').trim();
+  const sayLine = v => sayOf(v) ? `<div class="sayline">${esc(sayOf(v))}</div>` : '';
+  const scriptHTML = (lines, title) => lines && lines.length ? `<div class="say">${lines.map(l => `<div>${esc(sayOf(l))}</div>`).join('')}</div>` : '';
+  /* 질문 체크리스트: 질문마다 대사, 답 적는 칸, (선택) 참여자 항목 고르기, (선택) 점수 띄우기, (선택) 앞 과제 행동에 따른 해당 여부 */
+  const itemOf = c => typeof c === 'string' ? { label: c } : c;
+  function whenItem(w) { const at = lastAttempt(w.step); return at ? evalCond(w.cond, ctxOf(w.step, at)) : false; }
+  function fieldSelect(fid) {
+    const f = study.participantFields.find(x => x.id === fid); if (!f) return '';
+    readInfo(); const v = (S.participant.extra || {})[fid] || '';
+    return `<div class="row"><select data-pfi="${esc(fid)}"><option value="">${esc(f.label)} 고르기</option>${(f.options || []).map(o => `<option value="${esc(o.value)}" ${o.value === v ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></div>`;
+  }
+  function scoreInline(st, at, q) {
+    const d = study.scores[q] || { q }, cur = at && at.scores[q];
+    if (!at && !(st.type === 'talk' && t0 != null && !S.endedAt)) return `<div class="scale"><span class="q">점수 · ${esc(d.q)} <span class="hint">(1 ${esc(d.min)} / 7 ${esc(d.max)})</span></span><span class="hint">세션을 시작하면 띄울 수 있어요</span></div>`;
+    const showing = LIVE.phase === 'scores' && (S.scoring || []).some(x => x.id === st.id && x.n === at.n && (!x.only || x.only.includes(q)));
+    return `<div class="scale"><span class="q">점수 · ${esc(d.q)} <span class="hint">(1 ${esc(d.min)} / 7 ${esc(d.max)})</span></span>${[1, 2, 3, 4, 5, 6, 7].map(v => `<button data-score="${q}" data-id="${st.id}" data-v="${v}" aria-pressed="${cur && cur.v === v}">${v}</button>`).join('')}${cur ? `<span class="by ${cur.by === '참여자' ? 'p' : ''}">${esc(cur.by)} 입력 · ${esc(cur.clock)}</span>` : '<span class="by">아직 답 없음</span>'}</div>
+      <div class="row">${showing ? `<button data-closescores="1">참여자 화면 닫기 (점수 화면 내리기)</button><span class="hint">참여자 화면에 띄워 둔 상태예요</span>` : `<button class="pri" data-showq="${st.id}|${q}">참여자 화면에 점수 띄우기</button>`}</div>`;
+  }
+  function chkHTML(st, at) {
+    if (!st.checklist.length) return '';
+    const can = !!at || (st.type === 'talk' && t0 != null && !S.endedAt);
+    return `<div class="sec"><div class="qlist">${st.checklist.map((c0, i) => { const c = itemOf(c0), on = at && at.checklist[i], dup = c.label === st.title && !c.when;
+      const app = c.when ? whenItem(c.when) : null, ans = at && at.answers ? at.answers[i] : null;
+      return `<div class="qi ${on ? 'met' : ''} ${app === false ? 'na' : ''}">
+        ${dup ? '' : `<div class="qh"><i>${on ? '✓' : '○'}</i><b>${esc(c.label)}</b>${can ? `<button class="man" data-chk="${i}" data-id="${st.id}">${on ? '완료 취소' : '완료'}</button>` : ''}${c.when ? `<span class="chip ${app ? 'okc' : ''}">${app ? '해당' : '해당 없음'}${c.when.label ? ' · ' + esc(c.when.label) : ''}</span>` : ''}</div>`}
+        ${dup && norm(sayOf(c.say)) === norm(st.participantText) ? '' : sayLine(c.say)}
+        ${c.field ? fieldSelect(c.field) : ''}
+        ${c.score ? `<div data-scoreview="${st.id}|${c.score}">${scoreInline(st, at, c.score)}</div>` : ''}
+        ${c.pnote ? `<textarea rows="2" data-pnotei="1" placeholder="참여자 메모 (서비스 이용 경험 등)">${esc($('#pnote').value)}</textarea>` : ''}
+        ${c.answer !== false && !c.score && !c.pnote ? `<textarea rows="2" data-ans="${i}" data-id="${st.id}" ${can ? '' : 'disabled'} placeholder="${can ? '참여자 답 적기 (적으면 시각이 함께 저장돼요)' : '세션을 시작하면 답을 적을 수 있어요'}">${esc(ans ? ans.text : '')}</textarea>` : ''}
+      </div>`; }).join('')}</div></div>`;
+  }
+  /* 과제 진행 중: 참여자 화면 미리 보기 + 진행자가 넘기기 + 기록 수신 상태 */
+  function screenCtlHTML(st, at) {
+    const cur = curScreenOf(st, at), sc = study.screenMap[cur] || { id: cur, name: '' };
+    const seq = study.screens.map(x => x.id), i = seq.indexOf(cur);
+    const manual = sc.control === 'moderator' || !!sc.next, next = sc.next || '', prev = manual ? seq[i - 1] || '' : '';
+    const auto = rowsOf(st.id, at.n).filter(r => r.src === '자동'), n = auto.length, lastClock = n ? auto[n - 1].clock : '';
+    const dead = n === 0 && now() - at.start > 8;
+    return `<div class="sec"><b>참여자 화면 · ${sc.control === 'moderator' ? '진행자가 넘기는 화면' : '참여자가 조작하는 화면'}</b>
+      <div class="scrctl"><div class="mini">${sc.html ? `<div class="ph" style="aspect-ratio:${study.frame.w}/${study.frame.h}">${esc(sc.id)}</div>` : `<img alt="" src="${study.folder + (sc.image || '')}">`}</div>
+      <div class="grid6"><div>지금 화면 <b>${esc(cur)}</b> ${esc(sc.name || '')}</div>
+        <div class="row">${manual ? `<button data-goto="${esc(prev)}" ${prev ? '' : 'disabled'}>◀ 이전</button><button class="pri" data-goto="${esc(next)}" ${next ? '' : 'disabled'}>다음 화면 ▶${next ? ' ' + esc(next) : ''}</button>` : ''}
+        <select data-gotosel><option value="">화면 바로 가기</option>${seq.map(id => `<option value="${esc(id)}">${esc(id)} ${esc((study.screenMap[id] || {}).name || '')}</option>`).join('')}</select></div>
+        <div class="hint">참여자 기록 ${n}건${lastClock ? ` · 마지막 수신 ${esc(lastClock)}` : ''}</div>
+        ${dead ? '<div class="warn">참여자 화면에서 기록이 들어오지 않아요. 참여자 창이 위의 링크로 열려 있고 "참여자 화면 연결됨"인지 확인해 주세요.</div>' : ''}</div></div></div>`;
+  }
+
+  // ── 단계 카드 ──
+  let stepsKey = '';
+  function stepStats(st, at) {
+    const ctx = ctxOf(st.id, at);
+    const dur = at.start == null ? null : (at.end != null ? at.end : now()) - at.start;
+    const metrics = st.metrics.map(m => { let v; try { v = m.calc(ctx.rows, at); } catch (e) { v = '-'; } return [m.label, v]; });
+    const auto = ctx.rows, taps = auto.filter(r => r.ev === 'tap').length, miss = auto.filter(r => r.ev === 'miss').length;
+    const dw = dwellOf(auto.filter(r => r.ev === 'screen'), at);
+    const common = st.type === 'task' ? [['탭', taps], ['빈 곳 탭', miss], ['구현 안 된 기능 탭', auto.filter(r => r.na).length], ['화면 전환', Math.max(0, auto.filter(r => r.ev === 'screen').length - 1)], ['경로', auto.filter(r => r.ev === 'screen').map(r => r.screen).join(' → ') || '-'], ['화면별 머문 시간', Object.entries(dw).map(([k, v]) => `${k} ${v.toFixed(1)}초`).join(' · ') || '-']] : [];
+    return { ctx, dur, metrics, common };
+  }
+  function condHTML(c, ctx, id) {
+    if (c.kind) return `<li class="${evalCond(c, ctx) ? 'met' : ''}"><i>${evalCond(c, ctx) ? '✓' : '○'}</i><div>${esc(c.label)}<ul>${c.children.map(x => condHTML(x, ctx, id)).join('')}</ul></div></li>`;
+    const met = evalCond(c, ctx);
+    return `<li class="${met ? 'met' : ''}"><i>${met ? '✓' : '○'}</i><span>${esc(c.label)}${c.manual ? ` <button class="man" data-man="${esc(c.label)}" data-id="${id}">${met ? '체크 해제' : '진행자 체크'}</button>` : ''}</span></li>`;
+  }
+  function outcomeHTML(st, ctx) {
+    const o = st.outcome || {}; const groups = [['성공', o.success], ['부분 성공', o.partial], ['실패', o.fail]].filter(g => g[1]);
+    if (!groups.length) return '';
+    const met = groups.map(([k, cs]) => [k, cs.every(c => evalCond(c, ctx))]);
+    const sug = (met.find(m => m[1]) || [])[0];
+    return `<div class="sec"><b>판정 기준 (자동 체크) ${sug ? `· 제안: <span class="badge ${RES_CLASS[sug]}">${sug}</span>` : ''}</b>${groups.map(([k, cs], i) => `<div class="og"><div class="og-h"><span class="${met[i][1] ? 'met' : ''}">${met[i][1] ? '✓' : '○'} ${k}</span></div><ul class="checks">${cs.map(c => condHTML(c, ctx, st.id)).join('')}</ul></div>`).join('')}</div>`;
+  }
+  /* 이어지는 과제(continueFrom)는 한 카드로 묶음: [t1, t2] */
+  function groupsOf(plan) {
+    const out = [];
+    plan.forEach(st => { const prev = out[out.length - 1];
+      if (prev && st.continueFrom && prev[prev.length - 1].id === st.continueFrom.step) prev.push(st); else out.push([st]); });
+    return out;
+  }
+  /* 참여자 점수: 묶음 안 모든 과제 점수를 한곳에 */
+  function scoresHTML(sts) {
+    const inChk = st => st.checklist.map(itemOf).map(c => c.score).filter(Boolean);
+    const items = sts.map(st => [st, lastAttempt(st.id)]).filter(([st, at]) => at && st.scores.some(q => !inChk(st).includes(q)));
+    if (!items.length) return '';
+    const multi = sts.length > 1;
+    return `<div class="sec"><b>참여자 점수 (1~7)</b>${items.map(([st, at]) => (multi ? `<div class="subh">${esc(st.title)}</div>` : '') + st.scores.filter(q => !inChk(st).includes(q)).map(q => { const d = study.scores[q] || { q }, cur = at.scores[q];
+      return `<div class="scale"><span class="q">${esc(d.label || q)} · ${esc(d.q)} <span class="hint">(1 ${esc(d.min)} / 7 ${esc(d.max)})</span></span>${[1, 2, 3, 4, 5, 6, 7].map(v => `<button data-score="${q}" data-id="${st.id}" data-v="${v}" aria-pressed="${cur && cur.v === v}">${v}</button>`).join('')}${cur ? `<span class="by ${cur.by === '참여자' ? 'p' : ''}">${esc(cur.by)} 입력 · ${esc(cur.clock)}</span>` : '<span class="by">아직 답 없음</span>'}</div>`; }).join('')).join('')}
+      <div class="row"><button data-showscores="${items.map(([st]) => st.id).join(',')}">참여자 화면에 점수 질문 띄우기</button></div></div>`;
+  }
+  function liveHTML(st, at, s) {
+    const badge = at.result ? `<span class="badge ${RES_CLASS[at.result] || ''}">${esc(at.result)}</span> ` : '';
+    const running = S.active && S.active.id === st.id && S.active.n === at.n;
+    const ctl = st.type === 'task' && running ? screenCtlHTML(st, at) : '';
+    const mx = s.metrics.concat(s.common.slice(0, 3)).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(' · ');
+    return `${ctl}<div class="stats">${badge}${mx}</div>`;
+  }
+  function evalItems(st, at, ctx) {
+    return st.evals.map(e => { const v = at.evals[e.id] || {}; const na = e.showIf && !evalCond(e.showIf, ctx);
+      const head = `<span>${esc(e.label)}${na ? ` <span class="na">(${esc(e.showIf.label)} 아님)</span>` : ''}${sayLine(e.say)}</span>`;
+      if (e.type === 'correct') return `<div class="ev">${head}<div class="row"><span class="seg">${(e.options || ['맞음', '틀림']).map(o => `<button data-eval="${e.id}" data-id="${st.id}" data-v="${esc(o)}" aria-pressed="${v.value === o}">${esc(o)}</button>`).join('')}</span>${e.note === false ? '' : `<input data-evalnote="${e.id}" data-id="${st.id}" value="${esc(v.note || '')}" placeholder="답한 내용" style="flex:1">`}</div></div>`;
+      if (e.type === 'choice') return `<div class="ev">${head}<div class="row"><select data-evalsel="${e.id}" data-id="${st.id}"><option value="">선택</option>${e.options.map(o => `<option ${v.value === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div></div>`;
+      return `<div class="ev">${head}<textarea rows="2" data-evalnote="${e.id}" data-id="${st.id}" placeholder="메모">${esc(v.note || '')}</textarea></div>`; }).join('');
+  }
+  /* 진행자 평가: 묶음 안 모든 과제 평가를 한곳에 */
+  function evalsHTML(sts) {
+    const ph = st => st.type === 'talk' && t0 != null && !S.endedAt ? { evals: {}, ph: true } : null;
+    const items = sts.map(st => [st, lastAttempt(st.id) || ph(st)]).filter(([st, at]) => at && st.evals.length);
+    if (!items.length) return '';
+    const multi = sts.length > 1;
+    return `<div class="sec"><b>진행자 평가 (참여자에게 안 보임)${multi ? ' · 이어진 과제를 모두 마친 뒤 함께 물어봐요' : ''}</b>${items.map(([st, at]) => (multi ? `<div class="subh">${esc(st.title)}</div>` : '') + evalItems(st, at, at.ph ? { rows: [], manual: {}, idle: true } : stepStats(st, at).ctx)).join('')}</div>`;
+  }
+  function memoHTML(sts) {
+    const started = sts.filter(st => lastAttempt(st.id));
+    if (!started.length && !(sts[0].type === 'talk' && t0 != null && !S.endedAt)) return '';
+    const tgt = started.find(st => S.active && S.active.id === st.id) || started[started.length - 1] || sts[0], notes = started.flatMap(st => lastAttempt(st.id).notes.map(n => Object.assign({ st }, n)));
+    return `<div class="sec"><b>${sts.length > 1 ? '메모' : '단계 메모'}</b><div class="memo"><input data-note="${tgt.id}" placeholder="메모 (시각이 자동으로 붙어요)"><button data-notebtn="${tgt.id}">기록</button></div>${notes.length ? `<div class="notes">${notes.map(n => `<div><span class="nt">${esc(n.clock)}</span>${sts.length > 1 ? `<span class="nt">${esc(n.st.title)}</span>` : ''}${esc(n.text)}</div>`).join('')}</div>` : ''}</div>`;
+  }
+  /* 챕터 맨 아래: 판정 기준(자동 체크) + 판정 고르기 */
+  function judgeHTML(st) {
+    if (st.type !== 'task') return '';
+    const at = lastAttempt(st.id), ctx = at ? stepStats(st, at).ctx : { rows: [], manual: {}, idle: true };
+    const running = S.active && S.active.id === st.id, can = at && (running || (at.end != null && at.result !== '건너뜀'));
+    const pend = at && at.end != null && !at.result;
+    return `${outcomeHTML(st, ctx) || '<div class="sec"><b>판정 기준</b></div>'}<div class="acts">${study.results.map(r => `<button class="res" data-end="${esc(r)}" data-id="${st.id}" ${can ? '' : 'disabled'} aria-pressed="${!!(at && at.result === r)}">${esc(r)}</button>`).join('')}</div>${pend ? '<p class="warn">판정을 골라 주세요.</p>' : ''}`;
+  }
+  function stepBlock(st, i, sub) {
+    const list = attempts(st.id), at = list[list.length - 1], running = S.active && S.active.id === st.id, w = whenOf(st);
+    const s = at ? stepStats(st, at) : null;
+    const results = st.type === 'talk' ? ['끝'] : study.results;
+    return `<div class="${sub ? 'substep' : ''} ${running ? 'active' : ''}" data-step="${st.id}">
+        <div class="step-top"><span class="n">${i + 1}. ${esc(st.participantText || st.title)}</span><span class="ttl">${esc(st.title)}</span><span class="tag ${st.type === 'talk' ? 'tk' : st.ver || ''}">${st.type === 'talk' ? '대화' : '과제' + (st.ver ? ' · ' + (VER[st.ver] || st.ver) : '')}</span>${at ? `<span class="chip">시도 ${at.n}</span>` : ''}${st.start ? `<span class="chip">시작 ${esc(st.start)}</span>` : ''}${at && at.result ? `<span class="badge ${RES_CLASS[at.result] || ''}">${esc(at.result)}</span>` : ''}<span class="t">${fmt(s ? s.dur : null)}</span><span class="acts"><button class="${running ? '' : 'pri'}" data-start="${st.id}" ${running || t0 == null || S.endedAt ? 'disabled' : ''}>${at ? '다시 시작' : '시작'}</button></span></div>
+        ${(st.checklist || []).some(c0 => { const c = itemOf(c0); return String(c.say || '').replace(/\s+/g, ' ').trim() === String(st.participantText || '').replace(/\s+/g, ' ').trim(); }) ? '' : `<p class="ptext">참여자 화면: ${st.participantText ? esc(st.participantText) : (study.participantView === 'screen-only' ? (st.type === 'task' ? '휴대폰 화면만 (안내 문구 없음)' : '빈 화면 (점수를 띄울 때만 점수 화면)') : '')}</p>`}
+        ${scriptHTML(st.script, '진행자 대사 · 시작할 때')}
+        ${at && at.autoEnded && !at.result ? `<p class="warn">다음 과제로 자동으로 이어졌어요. 이 과제의 판정을 골라 주세요.</p>` : ''}
+        ${!w.ok && !running && !(at && at.result === '건너뜀') ? `<p class="warn">건너뛰기 권장 · ${esc(w.why)} <button data-skip="${st.id}">건너뛰기</button></p>` : ''}
+        <div class="live">${at ? liveHTML(st, at, s) : ''}</div>
+        ${chkHTML(st, at)}
+        ${list.length > 1 ? `<div class="past">이전 시도: ${list.slice(0, -1).map(p => `<span class="chip">시도 ${p.n} · ${esc(p.result || '진행 중')} · ${fmt(p.end != null ? p.end - p.start : null)}</span>`).join('')}</div>` : ''}
+      </div>`;
+  }
+  function renderSteps(soft) {
+    try { renderRemote(); } catch (e) {}
+    const plan = planSteps(), groups = groupsOf(plan);
+    const key = JSON.stringify([study.id, S.plan, t0 != null, S.endedAt, S.active, plan.map(st => [whenOf(st).ok, attempts(st.id).map(a => [a.end != null, a.result, a.notes.length, !!a.autoEnded, Object.keys(a.checklist || {}).filter(k => a.checklist[k]).join()])]), LIVE.phase === 'scores' ? LIVE.ak : '']);
+    if (soft && key === stepsKey) {
+      plan.forEach(st => { const el = document.querySelector(`#steps [data-step="${st.id}"]`), at = lastAttempt(st.id); if (!el || !at) return;
+        const s = stepStats(st, at); el.querySelector('.t').textContent = fmt(s.dur);
+        const live = el.querySelector('.live'), html = liveHTML(st, at, s); if (live._h !== html) { live._h = html; live.innerHTML = html; } });
+      groups.forEach(g => { const el = document.querySelector(`#steps [data-scores="${g[0].id}"]`); if (!el) return; const html = scoresHTML(g); if (el._h !== html) { el._h = html; el.innerHTML = html; } });
+      document.querySelectorAll('#steps [data-judge]').forEach(el => { const html = judgeHTML(stepById(el.dataset.judge)); if (el._h !== html) { el._h = html; el.innerHTML = html; } });
+      document.querySelectorAll('#steps [data-scoreview]').forEach(el => { const [id, q] = el.dataset.scoreview.split('|'), html = scoreInline(stepById(id), lastAttempt(id), q); if (el._h !== html) { el._h = html; el.innerHTML = html; } });
+      return;
+    }
+    stepsKey = key;
+    let idx = 0;
+    $('#steps').innerHTML = (t0 == null ? '<p class="warn">참여자 번호와 필수 항목을 적고 맨 위 [세션 시작]을 누르면 단계를 시작할 수 있어요.</p>' : '') + groups.map(g => {
+      const multi = g.length > 1, anyRun = g.some(st => S.active && S.active.id === st.id), allDone = g.every(st => { const a = lastAttempt(st.id); return a && a.end != null; });
+      const blocks = g.map(st => stepBlock(st, idx++, multi)).join('');
+      const last = g[g.length - 1];
+      const dim = !anyRun && g.every(st => !whenOf(st).ok);
+      return `<div class="step ${anyRun ? 'active' : ''} ${allDone ? 'done' : ''} ${dim ? 'dim' : ''}">
+        ${multi ? `<div class="gtitle">이어지는 과제 · ${g.map(st => esc(st.title)).join(' → ')} <span class="hint">화면이 끊기지 않고 이어져요. 점수와 평가는 모두 마친 뒤 함께 해요.</span></div>` : ''}
+        ${blocks}
+        <div data-scores="${g[0].id}">${scoresHTML(g)}</div>
+        ${evalsHTML(g)}
+        ${memoHTML(g)}
+        ${scriptHTML(last.outro, '진행자 대사 · 마칠 때')}
+        ${g.filter(st => st.type === 'task').map(st => `<div class="judge" data-judge="${st.id}">${multi ? `<div class="subh">${esc(st.title)}</div>` : ''}${judgeHTML(st)}</div>`).join('')}
+        ${(() => { const r = g.find(st => S.active && S.active.id === st.id) || last; return `<div class="endrow"><button class="${anyRun ? 'pri' : ''}" data-stop="${r.id}" ${anyRun ? '' : 'disabled'}>끝</button></div>`; })()}
+      </div>`;
+    }).join('');
+  }
+  $('#steps').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.start) { if (attempts(d.start).length) askRestart(d.start); else startStep(d.start); }
+    else if (d.end) { if (S.active && S.active.id === d.id) finishStep(d.end); else judge(d.id, d.end); }
+    else if (d.next) nextStep();
+    else if (d.stop) { if (S.active && S.active.id === d.stop) finishStep(isTalk(d.stop) ? '끝' : ''); }
+    else if (d.skip) skipStep(d.skip, whenOf(stepById(d.skip)).why);
+    else if (d.showscores) showScores(d.showscores);
+    else if (d.score) setScore(d.id, d.score, +d.v, '진행자');
+    else if (d.man) { const at = lastAttempt(d.id); at.manual[d.man] = !at.manual[d.man]; save(); renderSteps(true); }
+    else if (d.chk) { const at = ensureAt(d.id); if (!at) return; at.checklist[d.chk] = !at.checklist[d.chk]; save(); renderSteps(); }
+    else if (d.showq) { const [id, q] = d.showq.split('|'); showScoreQ(id, q); renderSteps(); }
+    else if (d.closescores) { closeScores(); renderSteps(); }
+    else if (d.goto) gotoScreen(d.goto);
+    else if (d.eval) { const at = ensureAt(d.id); if (!at) return; at.evals[d.eval] = Object.assign(at.evals[d.eval] || {}, { value: d.v, by: '진행자', clock: clockNow() }); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); renderSummary(); }
+    else if (d.notebtn) stepNote(d.notebtn);
+  });
+  let evTimer = null;
+  $('#steps').addEventListener('input', e => {
+    const el = e.target, d = el.dataset;
+    if (d.ans !== undefined) { let at = lastAttempt(d.id);
+      if (!at) { const pos = el.selectionStart, val = el.value; at = ensureAt(d.id); if (!at) return; renderSteps();
+        const ne = document.querySelector(`#steps textarea[data-ans="${d.ans}"][data-id="${d.id}"]`); if (ne) { ne.value = val; ne.focus(); try { ne.setSelectionRange(pos, pos); } catch (x) {} } }
+      at.answers = at.answers || {}; const prev = at.answers[d.ans] || {}; at.answers[d.ans] = { text: el.value, clock: prev.clock || clockNow() }; clearTimeout(evTimer); evTimer = setTimeout(() => { save(); renderSummary(); }, 600); return; }
+    if (d.pnotei) { $('#pnote').value = el.value; readInfo(); clearTimeout(evTimer); evTimer = setTimeout(() => { if (t0 != null) save(); renderSummary(); }, 600); return; }
+    if (d.evalnote) { let at = lastAttempt(d.id);
+      if (!at) { const pos = el.selectionStart, val = el.value, tag = el.tagName.toLowerCase(); at = ensureAt(d.id); if (!at) return; renderSteps();
+        const ne = document.querySelector(`#steps ${tag}[data-evalnote="${d.evalnote}"][data-id="${d.id}"]`); if (ne) { ne.value = val; ne.focus(); try { ne.setSelectionRange(pos, pos); } catch (x) {} } } at.evals[d.evalnote] = Object.assign(at.evals[d.evalnote] || {}, { note: el.value, clock: clockNow() }); clearTimeout(evTimer); evTimer = setTimeout(() => { save(); renderSummary(); }, 600); }
+  });
+  $('#steps').addEventListener('change', e => { const el = e.target, d = el.dataset;
+    if (d.gotosel !== undefined && el.value) { gotoScreen(el.value); el.value = ''; return; }
+    if (d.pfi) { const t = document.querySelector(`#setup [data-pf="${d.pfi}"]`); if (t) t.value = el.value; readInfo(); const f = study.participantFields.find(x => x.id === d.pfi);
+      if (S.active) add('관찰', '참여자 정보', { target: `${f ? f.label : d.pfi}: ${fieldLabel(f || {}, el.value)}`, who: '진행자' }); save(); checkDup(); return; }
+    if (d.ans !== undefined) { const at = lastAttempt(d.id), st = stepById(d.id), c = itemOf(st.checklist[+d.ans]); const v = el.value.trim(); if (!v || !at) return;
+      S.rows.push({ t: now() == null ? '' : +now().toFixed(1), clock: clockNow(), step: stepTag(st), stepId: st.id, attempt: at.n, src: '관찰', ev: '답', screen: '', target: `${c.label}: ${v}`, who: '참여자' }); save(); renderLog(); return; } if (d.evalsel) { const had = !!lastAttempt(d.id), at = ensureAt(d.id); if (!at) return; at.evals[d.evalsel] = { value: el.value, clock: clockNow() }; save(); renderSummary(); if (!had) renderSteps(); } });
+  $('#steps').addEventListener('keydown', e => { const i = e.target.closest('input[data-note]'); if (i && e.key === 'Enter' && !e.isComposing) stepNote(i.dataset.note); });
+  function stepNote(id) {
+    const inp = document.querySelector(`input[data-note="${id}"]`), v = inp.value.trim(); if (!v) return;
+    const at = ensureAt(id), st = stepById(id), clock = clockNow(); if (!at) return;
+    at.notes.push({ clock, t: now() == null ? '' : +now().toFixed(1), text: v });
+    S.rows.push({ t: now() == null ? '' : +now().toFixed(1), clock, step: stepTag(st), stepId: id, attempt: at.n, src: '관찰', ev: '단계 메모', screen: '', target: v, who: '진행자' });
+    save(); renderLog(); renderSteps(); renderSummary();
+  }
+
+  // ── 진행자 도움 ──
+  function assist(level) {
+    if (t0 == null) return say('먼저 [세션 시작]을 눌러 주세요');
+    if (!S.active) return say('진행 중인 단계가 없어요');
+    const at = lastAttempt(S.active.id), lab = (study.assist.find(a => a.level === level) || {}).label || '';
+    const r = add('진행', '도움', { target: `${level}단계 · ${lab}`, who: '진행자' });
+    at.assists.push({ level, t: r.t, clock: r.clock, label: lab });
+    $('#assistNote').textContent = `도움 ${level}단계를 기록했어요 (${r.clock})`;
+    save(); renderSteps(true); renderSummary();
+  }
+  $('#assist').addEventListener('click', e => { const b = e.target.closest('[data-assist]'); if (b) assist(+b.dataset.assist); });
+  // 진행자 도움 단축키는 쓰지 않음
+  //   addEventListener('keydown', e => { if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); assist(+e.code.slice(5)); } });
+
+  // ── 관찰·메모·화자 ──
+  $('#marks').addEventListener('click', e => { const b = e.target.closest('[data-mark]'); if (!b) return; if (t0 == null) return say('먼저 [세션 시작]을 눌러 주세요'); add('관찰', b.dataset.mark); });
+  function memo() { const v = $('#memo').value.trim(); if (!v) return; if (t0 == null) return say('먼저 [세션 시작]을 눌러 주세요'); add('관찰', '메모', { target: v, who: SPK }); $('#memo').value = ''; }
+  $('#memoBtn').onclick = memo; $('#memo').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) memo(); });
+  function setSpk(v) { SPK = v; document.querySelectorAll('#spk button').forEach(b => b.setAttribute('aria-pressed', b.dataset.spk === v)); }
+  $('#spk').onclick = e => { const b = e.target.closest('button'); if (b) setSpk(b.dataset.spk); };
+  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === '1') setSpk('참여자'); else if (e.key === '2') setSpk('진행자'); });
+
+  // ── 받아쓰기 ──
+  function dictState(st) { const on = st === 'listening' || st === 'starting'; $('#recState').hidden = false; $('#recState').className = 'rec' + (on ? ' on' : ''); $('#recState span').textContent = on ? '받아쓰는 중' : '받아쓰기 꺼짐'; $('#dictBtn').textContent = on ? '받아쓰기 끄기' : '받아쓰기 켜기'; }
+  function toggleDict() {
+    if (!DICT) return;
+    if (DICT.active()) { DICT.stop(); return; }
+    DICT.start({ language: 'ko' }).catch(e => { if (e && (e.code === 'not_granted' || e.code === 'unavailable')) { $('#dictBtn').hidden = true; say('받아쓰기를 쓸 수 없어 메모로 기록해 주세요'); } else if (!e || e.code !== 'stopped') say('받아쓰기를 시작하지 못했어요'); });
+  }
+  function stopDict() { if (DICT && DICT.active()) DICT.stop(); }
+  $('#dictBtn').onclick = toggleDict;
+
+  // ── 기록 표 ──
+  const SRC_CLASS = { '자동': 'src-auto', '관찰': 'src-obs', '진행': 'src-mod', '참여자': 'src-p' };
+  const EV_KO = { screen: '화면 전환', tap: '탭', miss: '빈 곳 탭', scroll: '스크롤' };
+  const evName = ev => EV_KO[ev] || ev;
+  const SPEECH = r => r.ev === '발화' || r.ev === '메모';
+  function renderLog() {
+    const wrap = $('.log-wrap'), atEnd = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 40;
+    $('#log').innerHTML = S.rows.map((r, i) => `<tr><td>${esc(r.clock)}</td><td>${fmt(r.t)}</td><td>${esc(r.step)}${r.attempt ? ' #' + r.attempt : ''}</td><td class="${SRC_CLASS[r.src] || ''}">${esc(r.src)}</td><td>${esc(evName(r.ev))}</td>${SPEECH(r) ? `<td class="who" data-i="${i}" title="눌러서 화자 바꾸기">${esc(r.who || '—')}</td>` : `<td>${esc(r.ev === '점수' ? r.who : '')}</td>`}<td>${esc(r.screen)}</td><td class="txt">${esc(r.target)}${r.to ? ' → ' + esc(r.to) : ''}</td></tr>`).join('');
+    $('#logCount').textContent = `(${S.rows.length})`;
+    if (atEnd) wrap.scrollTop = wrap.scrollHeight;
+  }
+  $('#log').addEventListener('click', e => { const td = e.target.closest('td.who[data-i]'); if (!td) return; const r = S.rows[+td.dataset.i]; r.who = r.who === '참여자' ? '진행자' : '참여자'; save(); renderLog(); });
+
+  // ── 시도별 요약 ──
+  function attemptRecords(src) {
+    const SS = src || S, stdy = src ? STUDIES.find(x => x.id === src.studyId) || study : study;
+    const rowsOfS = (id, n) => (SS.rows || []).filter(r => r.stepId === id && r.attempt === n);
+    return (SS.plan && SS.plan.length ? SS.plan : stdy.steps.map(x => x.id)).map(id => stdy.steps.find(x => x.id === id)).filter(Boolean).flatMap(st => ((SS.steps || {})[st.id] || { attempts: [] }).attempts.map(at => {
+      const ctx = { rows: rowsOfS(st.id, at.n).filter(r => r.src === '자동'), manual: at.manual || {}, ended: at.end != null };
+      const o = st.outcome || {};
+      const autoRes = [['성공', o.success], ['부분 성공', o.partial], ['실패', o.fail]].filter(g => g[1]).find(([, cs]) => cs.every(c => evalCond(c, ctx)));
+      const dur = at.start == null ? null : (at.end != null ? at.end : (src ? at.start : now())) - at.start;
+      const base = {
+        '단계': st.title, '종류': st.type === 'talk' ? '대화' : '과제', '버전': st.ver ? (VER[st.ver] || st.ver) : '', '시도': at.n,
+        '결과': at.result || (at.end != null ? '판정 대기' : '진행 중'), '이어짐': at.chainFrom ? '앞 과제에서 이어짐' : at.autoEnded ? '다음 과제로 자동으로 이어짐' : '', '자동 판정 제안': autoRes ? autoRes[0] : '', '건너뛴 이유': at.skipReason || '',
+        '소요(초)': dur == null ? '' : +dur.toFixed(1),
+        '도움 횟수': at.assists.length, '도움 기록': at.assists.map(x => `${x.clock} ${x.level}단계`).join(' / '),
+      };
+      st.scores.forEach(q => { const d = stdy.scores[q] || {}; base[`점수: ${d.label || q}`] = at.scores[q] ? at.scores[q].v : ''; base[`입력: ${d.label || q}`] = at.scores[q] ? at.scores[q].by : ''; });
+      st.evals.forEach(e => { const v = at.evals[e.id] || {}; base[`평가: ${e.label}`] = [v.value, v.note].filter(Boolean).join(' · '); });
+      if (st.checklist.length) { base['물어본 질문'] = st.checklist.filter((q, i) => at.checklist[i]).length + ' / ' + st.checklist.length;
+        st.checklist.forEach((c0, i) => { const c = itemOf(c0); if (c.answer === false || c.score) return; const a = (at.answers || {})[i]; base[`답: ${c.label}`] = a && a.text ? `[${a.clock}] ${a.text}` : ''; }); }
+      base['단계 메모'] = at.notes.map(n => `[${n.clock}] ${n.text}`).join(' / ');
+      const extra = {};
+      st.metrics.forEach(m => { try { extra[m.label] = m.calc(ctx.rows, at); } catch (e) { extra[m.label] = ''; } });
+      if (st.type === 'task') {
+        const dw = dwellOf(ctx.rows.filter(r => r.ev === 'screen'), at);
+        extra['탭'] = ctx.rows.filter(r => r.ev === 'tap').length; extra['빈 곳 탭'] = ctx.rows.filter(r => r.ev === 'miss').length; extra['구현 안 된 기능 탭'] = ctx.rows.filter(r => r.na).length;
+        extra['경로'] = ctx.rows.filter(r => r.ev === 'screen').map(r => r.screen).join(' → ');
+        extra['화면별 머문 시간'] = Object.entries(dw).map(([k, v]) => `${k} ${v.toFixed(1)}초`).join(' · ');
+      }
+      return { st, at, base, extra, rows: ctx.rows };
+    }));
+  }
+  function renderSummary() {
+    const recs = attemptRecords().sort((a, b) => a.at.start - b.at.start);
+    if (!recs.length) { $('#sumtbl').innerHTML = '<tbody><tr><td class="hint">단계를 시작하면 시도마다 요약이 쌓여요.</td></tr></tbody>'; return; }
+    const keys = [...new Set(recs.flatMap(r => Object.keys(r.base).concat(Object.keys(r.extra))))].filter(k => k !== '단계');
+    $('#sumtbl').innerHTML = `<thead><tr><th scope="col">항목</th>${recs.map(r => `<th scope="col">${esc(r.base['단계'])}<br>시도 ${r.at.n}</th>`).join('')}</tr></thead><tbody>${keys.map(k => `<tr><th scope="row">${esc(k)}</th>${recs.map(r => `<td>${esc((k in r.base ? r.base[k] : r.extra[k]) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  }
+
+  // ── 탭 위치 ──
+  let heatSel = '';
+  function renderHeat() {
+    const a = S.active || lastDone;
+    const pts = a ? rowsOf(a.id, a.n).filter(r => (r.ev === 'tap' || r.ev === 'miss') && r.x != null) : [];
+    const screens = [...new Set(pts.map(r => r.screen))];
+    const cur = heatSel && screens.includes(heatSel) ? heatSel : screens[screens.length - 1] || '';
+    $('#heatScreen').innerHTML = screens.map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('');
+    const sc = study.screenMap[cur]; if (!sc) { $('#heatMap').innerHTML = '<div class="hint" style="padding:20px;background:#fff">아직 탭이 없어요</div>'; return; }
+    const W = study.frame.w, Hh = sc.scroll ? sc.h : study.frame.h, ps = pts.filter(r => r.screen === cur);
+    $('#heatMap').innerHTML = (sc.html ? `<div class="ph" style="aspect-ratio:${W}/${Hh};display:grid;place-items:center;background:#eee">${esc(sc.id)}</div>` : `<img alt="${esc(sc.id)}" src="${study.folder + sc.image}" style="aspect-ratio:${W}/${Hh};object-fit:cover;background:#ddd" onerror="this.style.minHeight='200px'">`)
+      + `<svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none">${sc.hotspots.map(h => `<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" fill="none" stroke="#2b4c86" stroke-opacity=".35" stroke-dasharray="4 3"/>`).join('')}${ps.map(p => `<circle cx="${p.x}" cy="${p.y}" r="13" fill="${p.ev === 'miss' ? '#d93a2b' : '#ffaa00'}" fill-opacity=".6"/>`).join('')}</svg>`;
+  }
+  $('#heatScreen').onchange = e => { heatSel = e.target.value; renderHeat(); };
+
+  // ── 저장 (db: studies/<연구>/sessions) ──
+  let saveTimer = null, saving = false, dirty = false;
+  function save() { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1500); }
+  function setSaveState(st) { $('#saveState').textContent = st === 'saved' ? `자동 저장됨 · ${clockNow()}` : st === 'err' ? '저장하지 못했어요. 다시 시도하는 중' : st === 'off' ? '이 화면에서는 저장 기능을 쓸 수 없어요. 끝나면 CSV를 꼭 내려받아 주세요' : '세션을 시작하면 자동으로 저장돼요'; }
+  const verOrder = SS => SS.order.map(o => (stepById(o.stepId) || {}).title + (o.skipped ? '(건너뜀)' : '')).join(' → ');
+  function snapshot() {
+    readInfo();
+    const snap = { id: SID, studyId: study.id, studyTitle: study.title, pid: S.participant.pid, participant: S.participant, code: CODE,
+      startedAt: S.startedAt, endedAt: S.endedAt, savedAt: new Date().toISOString(), orderMode: study.order.mode, plan: S.plan, order: S.order, orderText: verOrder(S),
+      steps: S.steps, rows: S.rows };
+    snap.summary = attemptRecords().map(r => Object.assign({}, r.base, r.extra));
+    return JSON.parse(JSON.stringify(snap));
+  }
+  async function flush() {
+    clearTimeout(saveTimer);
+    if (!DB || !dirty || S.startedAt == null) return;
+    if (saving) { saveTimer = setTimeout(flush, 800); return; }
+    saving = true; dirty = false;
+    try { await DB.collection(sessCol()).doc(SID).set(snapshot()); setSaveState('saved'); }
+    catch (e) { dirty = true; setSaveState('err'); saveTimer = setTimeout(flush, 5000); }
+    finally { saving = false; }
+  }
+  async function flushNow() { for (let i = 0; i < 30 && saving; i++) await new Promise(r => setTimeout(r, 100)); await flush(); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  addEventListener('beforeunload', e => { if (t0 != null && !S.endedAt) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ── 내려받기 ──
+  const stamp = (d = new Date()) => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+  const fmtDate = iso => iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-';
+  const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csvBlob = rows => new Blob(['﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv' });
+  function download(name, blob) {
+    if (!DL) { say('이 화면에서는 내려받기를 쓸 수 없어요'); return; }
+    DL.save({ filename: name, data: blob }).then(() => say('저장했어요')).catch(e => { if (e && e.code === 'rate_limited') say('잠시 뒤 다시 눌러 주세요'); else if (!e || e.code !== 'declined') say('내려받기를 쓸 수 없어요'); });
+  }
+  const infoHead = () => ['연구', '참여자 번호', '이름', '나이대'].concat(study.participantFields.map(f => f.label), ['참여자 메모', '세션 시작', '진행 순서']);
+  const fieldLabel = (f, v) => f.type === 'select' ? ((f.options.find(o => o.value === v) || {}).label || v || '') : (v || '');
+  const infoOf = s => [s.studyTitle, s.participant.pid, s.participant.name, s.participant.age].concat(study.participantFields.map(f => fieldLabel(f, (s.participant.extra || {})[f.id])), [s.participant.note, s.startedAt, s.orderText]);
+  const LOG_HEAD = ['경과(초)', '시각', '단계', '시도', '출처', '이벤트', '화자·입력', '화면', '대상·내용', '탭 영역', '이동', 'x', 'y'];
+  const logRow = r => [r.t, r.clock, r.step, r.attempt, r.src, evName(r.ev), r.who || '', r.screen, r.target, r.hotspot || '', r.to || '', r.x ?? '', r.y ?? ''];
+  function sumTable(sessions) {
+    const recs = sessions.flatMap(s => (s.summary || []).map(x => ({ s, x })));
+    const keys = [...new Set(recs.flatMap(r => Object.keys(r.x)))];
+    return [infoHead().concat(keys), ...recs.map(r => infoOf(r.s).concat(keys.map(k => r.x[k] ?? '')))];
+  }
+  const fileBase = s => `UT_${s.studyTitle}_${s.participant.pid || '참여자'}_${stamp(s.startedAt ? new Date(s.startedAt) : new Date())}`.replace(/\s+/g, '');
+  $('#dlLog').onclick = () => { const s = snapshot(); download(`${fileBase(s)}_상세.csv`, csvBlob([infoHead().concat(LOG_HEAD), ...s.rows.map(r => infoOf(s).concat(logRow(r)))])); };
+  $('#dlSum').onclick = () => { const s = snapshot(); download(`${fileBase(s)}_요약.csv`, csvBlob(sumTable([s]))); };
+  /* 질문·답만: 진행한 단계 순서대로 질문 하나당 한 줄 */
+  $('#dlQA').onclick = () => {
+    const s = snapshot(), head = ['참여자 번호', '이름', '번호', '단계', '질문', '답', '답 시각', '단계 메모'], out = [head];
+    const order = (S.plan && S.plan.length ? S.plan.map(x => typeof x === 'string' ? x : x.id) : study.steps.map(x => x.id)).map(stepById).filter(Boolean);
+    let n = 0;
+    order.forEach(st => {
+      const at = lastAttempt(st.id); if (!at) return;
+      const memo = (at.notes || []).map(m => `[${m.clock}] ${m.text}`).join(' / ');
+      let first = true;
+      const push = (q, a, clock) => { out.push([s.participant.pid, s.participant.name, ++n, st.title, q, a, clock, first ? memo : '']); first = false; };
+      (st.checklist || []).forEach((c0, i) => { const c = itemOf(c0); if (c.answer === false || c.score) return; const a = (at.answers || {})[i] || {}; push(String(c.say || c.label || st.participantText || '').replace(/\s+/g, ' ').trim(), a.text || '', a.clock || ''); });
+      (st.scores || []).forEach(k => { const d = (study.scores || {})[k] || {}; const v = (at.scores || {})[k]; push(`${d.q || d.label || k} (1~7점)`, v ? v.v : '', ''); });
+      if (first && memo) push(st.participantText || st.title, '', '');
+    });
+    if (n === 0) return say('아직 진행한 질문이 없어요');
+    download(`${fileBase(s)}_질문답.csv`, csvBlob(out));
+  };
+
+  // ── 새 참여자 ──
+  $('#reset').onclick = async () => {
+    const b = $('#reset');
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 처음 화면으로'; setTimeout(() => { delete b.dataset.armed; b.textContent = '새 참여자 시작'; }, 3000); return; }
+    delete b.dataset.armed; b.textContent = '새 참여자 시작';
+    await flushNow(); clearInterval(tick); stopDict(); clearTimeout(saveTimer);
+    if (t0 != null && !S.endedAt) pushLive({ phase: 'done' });
+    S = fresh(); t0 = null; SID = newSid(); dirty = false; lastDone = null; seen = new Set(); dupFor = ''; dupHit = null;
+    document.querySelectorAll('#setup input, #setup textarea, #setup select:not(#study)').forEach(el => { el.value = ''; el.disabled = false; });
+    $('#study').disabled = false; $('#clock').textContent = '00:00.0'; $('#btnStart').disabled = false; $('#btnStop').disabled = true; $('#memo').value = '';
+    openBridge(); pushLive({ phase: 'idle' });
+    stepsKey = ''; renderSteps(); renderLog(); renderSummary(); renderHeat(); setSaveState(DB ? 'ready' : 'off');
+    say('새 참여자로 시작할 수 있어요. 참여자 링크는 그대로예요');
+  };
+
+  // ── 저장된 세션 · 연구 전체 요약 ──
+  let SESS = []; const OPEN = new Set();
+  async function openData() {
+    if (!DB) return;
+    $('#data').hidden = false; $('#dataTitle').textContent = study.title; $('#dataBody').innerHTML = '<p class="hint">불러오는 중…</p>';
+    try { const snap = await DB.collection(sessCol()).orderBy('startedAt', 'desc').limit(500).get(); SESS = snap.docs.map(d => d.data()).filter(s => s && s.participant); renderData(); }
+    catch (e) { $('#dataBody').innerHTML = '<p class="hint">불러오지 못했어요. 닫았다가 다시 열어 주세요.</p>'; }
+  }
+  /* 단계마다 마지막 시도를 모아 연구 전체 요약 계산. groupBy 필드(예: 참여자 유형)별로 나눔 */
+  function overviewTable(sessions) {
+    const gf = study.participantFields.find(f => f.id === study.groupBy);
+    const groups = [['전체', () => true]].concat(gf ? gf.options.map(o => [o.label, s => (s.participant.extra || {})[gf.id] === o.value]) : []);
+    const recsOf = list => list.flatMap(s => Object.entries(s.steps || {}).map(([stepId, v]) => { const at = (v.attempts || []).filter(a => a.end != null).slice(-1)[0]; return at ? { session: s, stepId, at, rows: (s.rows || []).filter(r => r.stepId === stepId && r.attempt === at.n && r.src === '자동') } : null; }).filter(Boolean));
+    const cols = groups.map(([label, f]) => { const ss = sessions.filter(f); return { label: `${label} (${ss.length}명)`, recs: recsOf(ss) }; });
+    const rows = (study.overview || []).map(o => [o.label].concat(cols.map(c => { try { return o.calc(c.recs); } catch (e) { return '-'; } })));
+    return { head: ['지표'].concat(cols.map(c => c.label)), rows };
+  }
+  function renderData() {
+    $('#dataCount').textContent = `· 세션 ${SESS.length}개`;
+    const ov = overviewTable(SESS);
+    const ovHTML = (study.overview || []).length ? `<section class="card"><h2>연구 전체 요약</h2><div class="scroll" style="max-height:none"><table class="sumtbl"><thead><tr>${ov.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${ov.rows.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="hint">단계마다 각 참여자의 마지막 시도로 계산해요.</p></section>` : '';
+    if (!SESS.length) { $('#dataBody').innerHTML = ovHTML + '<p class="hint">아직 저장된 세션이 없어요.</p>'; return; }
+    $('#dataBody').innerHTML = ovHTML + SESS.map(s => {
+      const sum = s.summary || [], open = OPEN.has(s.id);
+      const dur = s.startedAt && s.endedAt ? fmt((new Date(s.endedAt) - new Date(s.startedAt)) / 1000) : '';
+      const chips = sum.map(x => `<span class="chip">${esc(x['단계'])} #${esc(x['시도'])} · ${esc(x['결과'])}</span>`).join('');
+      const keys = [...new Set(sum.flatMap(x => Object.keys(x)))];
+      const extra = study.participantFields.map(f => fieldLabel(f, (s.participant.extra || {})[f.id])).filter(Boolean);
+      const detail = !open ? '' : `<div class="sess-detail">
+        <p class="hint">${esc([s.participant.name, s.participant.age, ...extra, s.participant.note].filter(Boolean).join(' · ') || '참여자 정보 없음')} · 진행 순서: ${esc(s.orderText || '-')}</p>
+        <div class="row"><button data-act="log" data-id="${esc(s.id)}">세션 상세 CSV</button><button data-act="sum" data-id="${esc(s.id)}">세션 요약 CSV</button><button data-act="del" data-id="${esc(s.id)}">삭제</button></div>
+        <div class="scroll"><table class="sumtbl"><thead><tr><th>항목</th>${sum.map(x => `<th>${esc(x['단계'])}<br>시도 ${esc(x['시도'])}</th>`).join('')}</tr></thead><tbody>${keys.filter(k => k !== '단계').map(k => `<tr><th scope="row">${esc(k)}</th>${sum.map(x => `<td>${esc(x[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+      return `<div class="sess"><button class="sess-head" data-act="toggle" data-id="${esc(s.id)}" aria-expanded="${open}"><b>${esc(s.participant.pid || '번호 없음')}</b><span>${esc(extra.join(' · '))}</span><span>${fmtDate(s.startedAt)}</span><span>${dur ? '소요 ' + dur : '진행 중이거나 종료 안 함'}</span></button><div class="sess-chips">${chips}</div>${detail}</div>`;
+    }).join('');
+  }
+  $('#openData').onclick = openData;
+  $('#dataClose').onclick = () => { $('#data').hidden = true; };
+  $('#dataAll').onclick = () => download(`UT_${study.title}_전체시도_${stamp()}.csv`.replace(/\s+/g, ''), csvBlob(sumTable(SESS)));
+  $('#dataOverview').onclick = () => { const ov = overviewTable(SESS); download(`UT_${study.title}_연구요약_${stamp()}.csv`.replace(/\s+/g, ''), csvBlob([ov.head, ...ov.rows])); };
+  $('#dataBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const s = SESS.find(x => x.id === b.dataset.id); if (!s) return;
+    const a = b.dataset.act;
+    if (a === 'toggle') { if (OPEN.has(s.id)) OPEN.delete(s.id); else OPEN.add(s.id); renderData(); }
+    else if (a === 'log') download(`${fileBase(s)}_상세.csv`, csvBlob([infoHead().concat(LOG_HEAD), ...(s.rows || []).map(r => infoOf(s).concat(logRow(r)))]));
+    else if (a === 'sum') download(`${fileBase(s)}_요약.csv`, csvBlob(sumTable([s])));
+    else if (a === 'del') {
+      if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 완전히 삭제돼요'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = '삭제'; } }, 3000); return; }
+      DB.collection(sessCol()).doc(s.id).delete().then(() => { SESS = SESS.filter(x => x.id !== s.id); OPEN.delete(s.id); renderData(); say('삭제했어요'); }).catch(() => say('삭제하지 못했어요'));
+    }
+  });
+
+  // ── 시작 ──
+  setStudy(STUDIES[0].id); renderLog(); setSaveState('ready'); openBridge();
+  (async () => {
+    [DB, USER, DL, ROOM] = await Promise.all(['db', 'user', 'downloads', 'room'].map(use)); // 받아쓰기는 쓰지 않음
+    setSaveState(DB ? 'ready' : 'off');
+    if (DB && USER) { try { if (USER.isOwner() || USER.canEdit()) $('#openData').hidden = false; } catch (e) {} }
+    if (DICT) { $('#dictBtn').hidden = false; dictState('idle'); DICT.onState(({ state }) => dictState(state)); DICT.onFinal(({ text }) => { const t = (text || '').trim(); if (t && t0 != null) add('관찰', '발화', { target: t, who: SPK }); }); }
+    openBridge(); pushLive({ phase: 'idle' }); checkDup();
+    if (dirty) flush();
+  })();
+}
+}
+</script>
+</body>
+</html>
