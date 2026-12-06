@@ -53,6 +53,7 @@ h2 { font-size: 14px; color: var(--muted); font-weight: 600; }
 .remote .rnav button { background: #3a3a3c; color: #fff; border: 0; border-radius: 12px; padding: 12px 0; font-size: 15px; font-weight: 700; }
 .remote .rnav button.nx { background: #ffd84d; color: #1d1d1f; }
 .remote .rnav button:disabled { opacity: .35; }
+.remote .rlinks { display: grid; gap: 4px; margin: 0 0 8px; } .remote .rlinks a { display: block; background: #ffd84d; color: #1d1d1f; font-weight: 700; font-size: 12.5px; text-decoration: none; border-radius: 9px; padding: 8px 10px; } .remote .rlinks a:hover { background: #ffe27a; }
 .remote .rlist { overflow-y: auto; display: grid; gap: 4px; align-content: start; grid-auto-rows: max-content; flex: 1 1 0; min-height: 0; padding-right: 2px; }
 .remote .rg { font-size: 11.5px; color: #999; margin: 6px 2px 2px; font-weight: 700; }
 .remote .rlist button { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: center; text-align: left; background: #2c2c2e; color: #eee; border: 0; border-radius: 9px; padding: 7px 8px; font-size: 12px; line-height: 1.3; min-height: 32px; height: auto; flex: none; }
@@ -850,13 +851,16 @@ function moderator() {
   /* ── 화면 리모컨: 과제별 화면을 순서대로. 누르면 참여자 화면이 바로 그 화면으로 (과제가 안 켜져 있으면 그 과제를 시작) ── */
   function remoteGroups() {
     return planSteps().filter(st => st.type === 'task' && st.start).map(st => { const pre = String(startOf(st)).split('_')[0] + '_';
-      return { st, ids: study.screens.filter(sc => sc.id.startsWith(pre)).map(sc => sc.id) }; });
+      const g = (S.participant.extra || {})[study.groupBy];   // 그룹을 골랐으면 그 그룹 화면만 (screen.group)
+      return { st, ids: study.screens.filter(sc => sc.id.startsWith(pre) && (!g || !sc.group || sc.group === g)).map(sc => sc.id) }; });
   }
   function remoteState() {
     const a = S.active, st = a ? stepById(a.id) : null;
     if (!st || st.type !== 'task') return { st: null, cur: null };
     return { st, cur: curScreenOf(st, lastAttempt(st.id)) };
   }
+  /* 연구의 바로가기 링크 (study.links: [{ label, href, group? }]) — 그룹을 골랐으면 그 그룹 것만 */
+  function linksOf() { const g = (S.participant.extra || {})[study.groupBy]; return (study.links || []).filter(l => !g || !l.group || l.group === g); }
   function renderRemote() {
     const el = $('#remote'); if (!el) return;
     const gs = remoteGroups(), { st, cur } = remoteState();
@@ -865,6 +869,7 @@ function moderator() {
     const nextStep = g ? st.id : (gs[0] ? gs[0].st.id : '');
     const sc = cur ? study.screenMap[cur] || {} : null;
     const html = `<h3>화면 리모컨 <span style="color:#888;font-weight:500">${t0 == null ? '세션 전' : ''}</span></h3>
+      ${(study.links || []).length ? `<div class="rlinks">${linksOf().map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>` : ''}
       <div class="rnow">${cur ? `지금 참여자 화면<b>${esc(cur)}</b>${esc(sc.name || '')}` : '진행 중인 과제가 없어요. 아래 화면을 누르면 그 과제가 시작돼요.'}</div>
       <div class="rnav"><button data-rgo="${esc(st ? st.id : '')}|${esc(prev)}" ${prev ? '' : 'disabled'}>◀</button><button class="nx" data-rgo="${esc(nextStep)}|${esc(next)}" ${next && t0 != null && !S.endedAt ? '' : 'disabled'}>다음 ▶</button></div>
       <div class="rlist">${gs.map(x => `<div class="rg">${esc(x.st.title)}</div>${x.ids.map((id, k) => `<button data-rgo="${esc(x.st.id)}|${esc(id)}" aria-current="${!!(st && st.id === x.st.id && cur === id)}" title="${esc((study.screenMap[id] || {}).name || '')}"><i>${k + 1}</i><span>${esc(id)} · ${esc((study.screenMap[id] || {}).name || '')}</span></button>`).join('')}`).join('')}</div>
