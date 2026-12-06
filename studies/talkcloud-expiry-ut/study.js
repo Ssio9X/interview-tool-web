@@ -155,7 +155,7 @@ UT_STUDY(H => {
           { id: 't3memo', type: 'memo', label: '구독 직전에 한 말 (그대로)' },
         ] },
 
-      // 가설 ① 다른 입구 — 사진 모아보기 하단 버튼 → 팝업
+      // 가설 ① 다른 입구 — 사진 모아보기 탭 아래 알림 줄 → 팝업
       { id: 't4', type: 'task', title: 'T4 [가설 ①] 사진 모아보기에서 곧 못 보게 될 것 찾기',
         participantText: '이번에는 채팅방의 사진 모아보기 화면이에요.\n앞으로 볼 수 없게 될 사진이 있는지 확인해 보세요.',
         start: 'p_media',
@@ -202,7 +202,7 @@ UT_STUDY(H => {
       { id: 'p_home', name: '채팅 목록 (오늘 11/3)', html: frame('') },
       { id: 'p_chat', name: '채팅방 · 상단 알림', html: frame('#chat') },
       { id: 'p_keep', name: '곧 사라지는 사진·파일 8개 (837:1934)', html: frame('#keep') },
-      { id: 'p_media', name: '사진 모아보기 · [만료 예정 데이터 확인]', html: frame('#media') },
+      { id: 'p_media', name: '톡클라우드 사진 탭 · 알림 줄 [알아보기]', html: frame('#media') },
       { id: 'p_kept', name: '계속 보관돼요 (838:1934)', html: frame('#kept') },
     ],
 
