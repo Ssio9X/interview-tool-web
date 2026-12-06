@@ -13,7 +13,7 @@
    - 파일럿에서 고친 것: 미구독자만 모집 · 생각 소리 내어 말하기 안내 · 힌트 없음 · 구독 직전에 멈추고 열린 질문 ·
      결과 화면 보여 주고 감정 기록 · 참여자를 탓하는 말투 금지 · 참여자 안내 문구에 정답 단어 금지(bannedWords) */
 UT_STUDY(H => {
-  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=19';
+  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=20';
   const frame = hash => `<iframe title="프로토타입" src="${PROTO}${hash}" style="position:absolute;inset:0;width:402px;height:874px;border:0" allow="clipboard-read"></iframe>`;
   // 인터뷰 질문 단계: 참여자 화면 문구(p)와 진행자 대사(say)
   const q = (id, title, p, extra = {}) => Object.assign({ id, type: 'talk', title, participantText: p,
@@ -200,7 +200,8 @@ UT_STUDY(H => {
 
     // 화면 = 실제 프로토타입. 확인용 주소로 시작 지점을 정해요
     screens: [
-      { id: 'p_home', name: '채팅 목록 (오늘 11/3)', html: frame('') },
+      { id: 'p_home', name: '채팅 목록 (오늘 11/3)', html: frame('#home') },
+      { id: 'p_lock', name: '잠금 화면 · 톡클라우드 알림 (839:53002)', html: frame('') },
       { id: 'p_chat', name: '채팅방 · 상단 알림', html: frame('#chat') },
       { id: 'p_keep', name: '곧 사라지는 사진·파일 8개 (837:1934)', html: frame('#keep') },
       { id: 'p_media', name: '톡클라우드 사진 탭 · 알림 줄 [알아보기]', html: frame('#media') },
