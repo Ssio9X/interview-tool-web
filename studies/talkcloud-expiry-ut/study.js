@@ -13,7 +13,7 @@
      똑같이 잴 것: ① 사라지기 전에 알아챘나 ② 무엇이·언제 맞혔나 ③ 오늘 밤에 챙겨 뒀나 ④ 구독 의향(1~7)과 이유
    파일럿(11/8) 반영: 미구독자만 · 소리 내어 말하기 · 힌트 없음 · 구독 직전 멈추고 열린 질문 · 탓하는 말투 금지 · 참여자 문구에 정답 단어 금지 */
 UT_STUDY(H => {
-  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=30';
+  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=31';
   const frame = (ab, hash = '') => `<iframe title="프로토타입" src="${PROTO}&ab=${ab}${hash}" style="position:absolute;inset:0;width:402px;height:874px;border:0" allow="clipboard-read"></iframe>`;
   // 인터뷰 질문 단계: 참여자 화면 문구(p)와 진행자 대사(say)
   const q = (id, title, p, extra = {}) => Object.assign({ id, type: 'talk', title, participantText: p,
@@ -199,8 +199,8 @@ UT_STUDY(H => {
 
     // 화면 = 실제 프로토타입. 확인용 주소로 시작 지점을 정해요
     links: [
-      { label: '프로토타입 A (경고) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=30&ab=A', group: 'A' },
-      { label: '프로토타입 B (탐색) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=30&ab=B', group: 'B' },
+      { label: '프로토타입 A (경고) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=31&ab=A', group: 'A' },
+      { label: '프로토타입 B (탐색) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=31&ab=B', group: 'B' },
     ],
     screens: [
       { id: 'p_lock_a', group: 'A', name: 'A · 11:01 잠금 화면 5초 → 단톡방', html: frame('A') },
