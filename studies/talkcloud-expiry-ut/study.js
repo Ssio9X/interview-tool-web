@@ -1,20 +1,17 @@
-/* 톡클라우드 만료 예고 UT (2차) — 1부 Recall 인터뷰(문제 인식) → 2부 UT(가설별 UI 검증)
+/* 톡클라우드 만료 예고 UT (2차) — 1부 Recall 인터뷰(문제 인식) → 2부 A/B UT
    문제: 사용자는 톡클라우드의 필요성을 느끼지만 너무 늦게 느낀다 (파일이 사라지고 나서야)
-   검증할 가설 (Goal: 톡클라우드 구독)
-     ① 경고를 안 해줘서          → 채팅방 상단 알림(T1) · 사진 탭 위 알림 줄(T4)
-     ② 어떤 데이터가 사라지는지 정확히 모름 → 곧 사라지는 사진·파일 8개 화면(T2)
-     ③ 구독할 가치를 못 느낌      → 50GB 추천 · 내 사용 패턴 · 구독 전 안내(T3)
-   이번에 다루지 않는 가설: 경로가 긴 UI는 복잡하다 · 시니어는 구독 과정에서 어려움을 겪는다
-   11/8 의진님 파일럿 회고 반영
-   - 화면은 실제 프로토타입(chat-swipe, 오늘 = 2026.11.3)을 그대로 띄워요. 참여자가 직접 누르며 진행해요.
-     프로토타입 안에서 누른 곳은 도구가 자동으로 기록하지 못하니, 행동은 진행자가 평가 칸에 적어요.
-   - 상황: 회사 단톡방 'Deasign Team 5'에 내가 10/21에 올린 '누리은행 메인 홈 와이어프레임' 사진 6장이 내일(11/4) 사라짐.
-     강팀장님이 "내일 회의 때 메인 홈 시안 같이 봐요"라고 보낸 메시지에 답하러 들어가는 흐름.
-   - 파일럿에서 고친 것: 미구독자만 모집 · 생각 소리 내어 말하기 안내 · 힌트 없음 · 구독 직전에 멈추고 열린 질문 ·
-     결과 화면 보여 주고 감정 기록 · 참여자를 탓하는 말투 금지 · 참여자 안내 문구에 정답 단어 금지(bannedWords) */
+   A/B 설계 (Figma 818:22931 'A/B 검증 설계' 871:8940)
+     공통 시나리오: 오늘 11/3(화). 10/21 와이어프레임 사진 6장 + 파일 2개(10/20 IA 초안 · 10/21 콘티 v2) = 8개가 11/4에 사라짐
+     공통 시작: 잠금 화면 강팀장님 메시지 "지현님 10월 21일에 작업한 화면 다시 보내줄래요?"
+     A · 경고 (가설 ①): 잠금 화면 톡클라우드 알림 + 채팅방 알림 + 탭 아래 알림 줄 → 곧 사라지는 목록   (프로토타입 ?ab=A)
+     B · 탐색 (가설 ②): 경고 없음. 톡클라우드 날짜 줄 "11.4 만료 예정 D-1" · 캘린더 표시로 스스로 발견 (프로토타입 ?ab=B)
+     끝은 같게 (가설 ③): 두 그룹 모두 구독 화면(50GB 추천 · 사용 패턴 · 구독 전 안내)
+     그룹: 참여자를 반으로 나눠 A 또는 B 하나만. 연구 전체 요약은 그룹별로 나뉨(groupBy: ab)
+     똑같이 잴 것: ① 사라지기 전에 알아챘나 ② 무엇이·언제 맞혔나 ③ 저장했나 ④ 구독 의향(1~7)과 이유
+   파일럿(11/8) 반영: 미구독자만 · 소리 내어 말하기 · 힌트 없음 · 구독 직전 멈추고 열린 질문 · 탓하는 말투 금지 · 참여자 문구에 정답 단어 금지 */
 UT_STUDY(H => {
-  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=20';
-  const frame = hash => `<iframe title="프로토타입" src="${PROTO}${hash}" style="position:absolute;inset:0;width:402px;height:874px;border:0" allow="clipboard-read"></iframe>`;
+  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=21';
+  const frame = (ab, hash = '') => `<iframe title="프로토타입" src="${PROTO}&ab=${ab}${hash}" style="position:absolute;inset:0;width:402px;height:874px;border:0" allow="clipboard-read"></iframe>`;
   // 인터뷰 질문 단계: 참여자 화면 문구(p)와 진행자 대사(say)
   const q = (id, title, p, extra = {}) => Object.assign({ id, type: 'talk', title, participantText: p,
     checklist: [{ label: title, say: p.replace(/\n/g, ' ') }] }, extra);
@@ -23,13 +20,17 @@ UT_STUDY(H => {
   return {
     id: 'talkcloud-expiry-ut',
     title: '톡클라우드 만료 예고 UT (2차 · 미구독자)',
-    desc: '1부 Recall 인터뷰(문제 인식) → 2부 UT(가설 ①②③별 UI 검증) · 대상: 지금 톡클라우드를 구독하지 않는 직장인(해 본 적 없음 · 해 봤지만 해지) · 약 35분',
+    desc: '1부 Recall 인터뷰(문제 인식) → 2부 A/B UT (A 경고 · B 탐색, 끝은 같은 구독 화면) · 대상: 지금 톡클라우드를 구독하지 않는 직장인(해 본 적 없음 · 해 봤지만 해지) · 약 35분',
     frame: { w: 402, h: 874 },
     participantView: 'screen-only',
     bannedWords: ['만료', '톡클라우드', '구독', '배너', '사라', '보관', '저장'],
     unavailableText: '이번 테스트에서는 구현되지 않은 기능이에요.',
 
     participantFields: [
+      { id: 'ab', label: '그룹 (참여자를 반으로 나눠 하나만)', type: 'select', required: true, wide: true, options: [
+        { value: 'A', label: 'A · 경고 (가설 ①: 알림을 받음)' },
+        { value: 'B', label: 'B · 탐색 (가설 ②: 경고 없이 스스로 찾음)' },
+      ] },
       { id: 'sub', label: '톡클라우드 구독 경험 (선별 설문)', type: 'select', required: true, wide: true, options: [
         { value: 'never', label: '구독해 본 적 없음 (대상)' },
         { value: 'past', label: '구독해 봤지만 지금은 구독하지 않음 (대상)' },
@@ -38,7 +39,7 @@ UT_STUDY(H => {
       { id: 'job', label: '직무', type: 'text' },
       { id: 'phone', label: '휴대폰', type: 'select', options: [{ value: 'iphone', label: '아이폰' }, { value: 'galaxy', label: '갤럭시' }] },
     ],
-    groupBy: 'sub',
+    groupBy: 'ab',
     order: { mode: 'fixed' },
 
     results: ['성공', '부분 성공', '실패', '포기'],
@@ -88,29 +89,30 @@ UT_STUDY(H => {
         checklist: [{ label: '정리 (진행자만)', say: '(속으로 정리) 사라진 뒤에야 알았나 / 미리 경고가 없었나 / 무엇이 사라질지 몰랐나 / 가치를 못 느꼈나 — 아래 평가에 표시' }],
         evals: [{ id: 'problem', type: 'choice', label: '문제(필요성을 너무 늦게 느낀다)가 이 참여자에게 있었나', options: ['있음 (사라진 뒤 앎)', '부분적', '없음'] }] },
 
-      // ═════ 2부. UT — 가설별로 우리가 만든 UI가 작동하는지 ═════
-      // 가설 ① 경고를 안 해줘서 → 채팅방 상단 알림 · 사진 탭 위 알림 줄
-      { id: 't1', type: 'task', title: 'T1 [가설 ①] 팀장님 메시지에 답하러 들어가기',
-        participantText: '오늘은 11월 3일 화요일이에요.\n회사 단톡방 ‘Deasign Team 5’에서 강팀장님이 메시지를 보냈어요.\n메시지를 확인하고 평소처럼 답장하려는 상황이에요.',
-        start: 'p_home',
-        script: ['(힌트 없이 지켜봐요. 상단 알림을 누르거나 닫거나 언급하면 기록해요)'],
+      // ═════ 2부. A/B UT — 같은 시작·같은 과제, 다른 건 경고가 있느냐(A) / 스스로 찾게 하느냐(B) ═════
+      { id: 't1', type: 'task', title: 'T1 [공통 시작 · 측정 ①③] 강팀장님 요청 처리하기',
+        participantText: '오늘은 11월 3일 화요일 아침이에요.\n휴대폰에 알림이 와 있어요.\n강팀장님 요청에 답하고, 내일 회의 전에 필요한 자료를 챙겨 주세요.',
+        start: { A: 'p_lock_a', B: 'p_lock_b' },
+        script: ['(힌트 없이 지켜봐요. 곧 못 보게 되는 사진·파일을 언제, 무엇을 보고 알아채는지 기록해요)',
+          { A: '(A) 잠금 화면 톡클라우드 알림 · 채팅방 위 알림 · 탭 아래 알림 줄 중 무엇을 보는지', B: '(B) 경고가 없어요. 사진 모아보기 날짜 줄의 "11.4 만료 예정 D-1"이나 캘린더 표시를 스스로 보는지' }],
         outcome: {
-          success: [H.manual('상단 알림을 스스로 알아채고 언급하거나 눌렀다')],
-          partial: [H.manual('알림을 봤지만 그냥 닫거나 넘겼다')],
-          fail: [H.manual('알림을 보지 못했다')],
+          success: [H.manual('사라지기 전에 스스로 알아챘다')],
+          partial: [H.manual('진행자가 물은 뒤에 알아챘다')],
+          fail: [H.manual('끝까지 알아채지 못했다')],
         },
         scores: ['seq'],
         evals: [
-          { id: 'notice', type: 'choice', label: '알림을 알아챘나', options: ['스스로 알아채고 누름', '스스로 알아챘지만 닫음/넘김', '진행자가 물은 뒤에 봄', '못 봄'] },
-          { id: 'adFeel', type: 'choice', label: '광고처럼 느꼈나', options: ['광고 같다고 말함', '내 정보라고 받아들임', '언급 없음'], say: '(알림을 본 경우) 이 안내를 봤을 때 어떤 생각이 드셨어요?' },
-          { id: 't1memo', type: 'memo', label: '알림에 대해 한 말 (그대로)' },
+          { id: 'notice', type: 'choice', label: '[측정 ①] 사라지기 전에 알아챘나', options: ['스스로 알아챔', '진행자가 물은 뒤 알아챔', '끝까지 모름'] },
+          { id: 'route', type: 'choice', label: '무엇을 보고 알아챘나', options: ['(A) 잠금 화면 톡클라우드 알림', '(A) 채팅방 위 알림', '(A) 탭 아래 알림 줄', '(B) 날짜 줄 D-1 표시', '(B) 캘린더 표시', '스크롤하다 회색(만료) 사진을 보고', '못 알아챔'] },
+          { id: 'saved', type: 'choice', label: '[측정 ③] 저장했나', options: ['[저장]으로 저장함', '구독 화면까지 감', '팀장님께 다시 보내기만 함', '아무것도 안 함'] },
+          { id: 'adFeel', type: 'choice', label: '(A만) 알림을 광고처럼 느꼈나', options: ['광고 같다고 말함', '내 정보라고 받아들임', '언급 없음', '해당 없음 (B)'], say: '(알림을 본 경우) 이 안내를 봤을 때 어떤 생각이 드셨어요?' },
+          { id: 't1memo', type: 'memo', label: '알아챈 순간 한 말 (그대로)' },
         ] },
 
-      // 가설 ② 어떤 데이터가 사라지는지 정확히 모름 → 곧 사라지는 8개 화면
-      { id: 't2', type: 'task', title: 'T2 [가설 ②] 무엇이, 언제 어떻게 되는지 말하기',
-        participantText: '방금 채팅방 위에 떠 있던 안내를 눌러 보세요.\n이 화면이 무엇을 알려 주는지 화면을 짚으며 말씀해 주세요.',
-        start: 'p_chat',
-        script: ['(참여자가 다 읽을 때까지 기다려요)', NO_BLAME],
+      { id: 't2', type: 'task', title: 'T2 [측정 ②] 무엇이, 언제 어떻게 되는지 말하기',
+        participantText: '지금 휴대폰에서 앞으로 볼 수 없게 될 사진이나 파일이 있는지\n화면을 짚으며 말씀해 주세요.\n없다고 생각되면 없다고 말씀해 주셔도 돼요.',
+        start: { A: 'p_chat_a', B: 'p_chat_b' },
+        script: ['(T1에서 이어서 해도 돼요. 참여자가 다 볼 때까지 기다려요)', NO_BLAME],
         checklist: [
           { label: '무엇이', say: '어떤 사진이나 파일 얘기인 것 같아요?' },
           { label: '언제', say: '그게 언제 어떻게 된다는 걸까요? 어디를 보고 그렇게 생각하셨어요?' },
@@ -124,16 +126,16 @@ UT_STUDY(H => {
         },
         scores: ['seq', 'loss'],
         evals: [
-          { id: 'what', type: 'correct', label: '무엇이 사라지는지 맞게 말함', say: '정답: 10/21 와이어프레임 사진 6장 + 파일 2개 (총 8개)' },
-          { id: 'when', type: 'correct', label: '언제인지 맞게 말함', say: '정답: IA 초안은 오늘(11/3), 사진·콘티는 내일(11/4)' },
+          { id: 'what', type: 'correct', label: '[측정 ②] 무엇이 사라지는지 맞게 말함', say: '정답: 10/21 와이어프레임 사진 6장 + 파일 2개 (총 8개)' },
+          { id: 'when', type: 'correct', label: '[측정 ②] 언제인지 맞게 말함', say: '정답: IA 초안은 오늘(11/3), 사진·콘티는 내일(11/4)' },
           { id: 'mislead', type: 'memo', label: '헷갈린 문구 (짚은 곳 그대로)' },
         ] },
 
-      // 가설 ③ 구독할 가치를 못 느낌 → 50GB 추천 · 내 사용 패턴 · 구독 전 안내
-      { id: 't3', type: 'task', title: 'T3 [가설 ③] 이 사진·파일을 어떻게 할지 직접 해 보기',
-        participantText: '이 사진·파일들을 어떻게 하실지\n평소 하시던 대로 직접 해 보세요.',
+      // 끝은 같게 — 가설 ③ 구독할 가치를 못 느낌 → 50GB 추천 · 내 사용 패턴 · 구독 전 안내
+      { id: 't3', type: 'task', title: 'T3 [공통 끝 · 측정 ④ · 가설 ③] 이 사진·파일을 어떻게 할지 해 보기',
+        participantText: '이번에는 이 화면이에요.\n이 사진·파일들을 어떻게 하실지\n평소 하시던 대로 직접 해 보세요.',
         start: 'p_keep',
-        script: ['(아래로 내려 50GB 추천·사용 패턴을 읽는지 봐요. 약관 동의 창이 뜨거나 노란 버튼에 손이 가면 멈추고 물어요)', NO_BLAME],
+        script: ['(두 그룹 모두 같은 화면이에요. 아래로 내려 50GB 추천·사용 패턴을 읽는지 봐요. 약관 동의 창이 뜨거나 노란 버튼에 손이 가면 멈추고 물어요)', NO_BLAME],
         checklist: [
           { label: '구독 직전 멈춤 · 기대', say: '잠깐 멈출게요. 여기서 이걸 하면 아까 그 사진은 어떻게 될 것 같아요?' },
           { label: '근거 문구', say: '어느 문구를 보고 그렇게 생각하셨어요? 짚어 주세요.' },
@@ -152,24 +154,8 @@ UT_STUDY(H => {
           { id: 'valuePart', type: 'choice', label: '가치를 느낀 부분', options: ['곧 사라지는 내 사진', '50GB면 충분 · 1년 넉넉', '나와의 채팅 메모 패턴', '자주 주고받는 팀', '가격', '없음'] },
           { id: 'subEffect', type: 'correct', label: '구독 효과를 맞게 설명 (아직 남은 것과 앞으로 받는 것만 계속 보관)', options: ['맞음', '틀림', '혼동'] },
           { id: 'restore', type: 'correct', label: '이미 지난 사진은 돌아오지 않는다는 걸 앎', options: ['맞음 (안 돌아옴)', '틀림 (돌아온다)', '혼동'] },
-          { id: 'whySub', type: 'choice', label: '구독(또는 안 함) 이유', options: ['앞으로의 백업', '지금 사진 지키기', '가격', '광고 같아서 거부', '아직 필요 없음', '기타'] },
+          { id: 'whySub', type: 'choice', label: '[측정 ④] 구독(또는 안 함) 이유', options: ['앞으로의 백업', '지금 사진 지키기', '가격', '광고 같아서 거부', '아직 필요 없음', '기타'] },
           { id: 't3memo', type: 'memo', label: '구독 직전에 한 말 (그대로)' },
-        ] },
-
-      // 가설 ① 다른 입구 — 사진 모아보기 탭 아래 알림 줄 → 팝업
-      { id: 't4', type: 'task', title: 'T4 [가설 ①] 사진 모아보기에서 곧 못 보게 될 것 찾기',
-        participantText: '이번에는 채팅방의 사진 모아보기 화면이에요.\n앞으로 볼 수 없게 될 사진이 있는지 확인해 보세요.',
-        start: 'p_media',
-        script: ['(탭 아래 알림 줄 [알아보기]를 누르는지, 날짜 옆 표시를 먼저 보는지 지켜봐요)'],
-        outcome: {
-          success: [H.manual('탭 아래 알림 줄이나 날짜 옆 표시로 곧 못 보게 될 사진을 찾았다')],
-          partial: [H.manual('찾았지만 오래 걸리거나 진행자에게 물었다')],
-          fail: [H.manual('찾지 못했다')],
-        },
-        scores: ['seq'],
-        evals: [
-          { id: 'route', type: 'choice', label: '어떻게 찾았나', options: ['탭 아래 알림 줄 → 팝업', '날짜 옆 D-1 표시', '스크롤하며 회색(만료) 사진', '못 찾음'] },
-          { id: 'popupOk', type: 'correct', label: '팝업이 T2 화면과 같은 내용이라는 걸 알아봄' },
         ] },
 
       // ═════ 3부. 결과 · 문제로 돌아가기 ═════
@@ -200,13 +186,16 @@ UT_STUDY(H => {
 
     // 화면 = 실제 프로토타입. 확인용 주소로 시작 지점을 정해요
     screens: [
-      { id: 'p_home', name: '채팅 목록 (오늘 11/3)', html: frame('#home') },
-      { id: 'p_lock', name: '잠금 화면 · 톡클라우드 알림 (839:53002)', html: frame('') },
-      { id: 'p_chat', name: '채팅방 · 상단 알림', html: frame('#chat') },
-      { id: 'p_keep', name: '곧 사라지는 사진·파일 8개 (837:1934)', html: frame('#keep') },
-      { id: 'p_media', name: '톡클라우드 사진 탭 · 알림 줄 [알아보기]', html: frame('#media') },
-      { id: 'p_kept', name: '계속 보관돼요 (838:1934)', html: frame('#kept') },
+      { id: 'p_lock_a', name: 'A · 잠금 화면 (톡클라우드 알림 + 강팀장님 메시지)', html: frame('A') },
+      { id: 'p_lock_b', name: 'B · 잠금 화면 (강팀장님 메시지만)', html: frame('B') },
+      { id: 'p_chat_a', name: 'A · 채팅방 (위에 알림)', html: frame('A', '#chat') },
+      { id: 'p_chat_b', name: 'B · 채팅방 (알림 없음)', html: frame('B', '#chat') },
+      { id: 'p_media_a', name: 'A · 톡클라우드 사진 탭 (탭 아래 알림 줄)', html: frame('A', '#media') },
+      { id: 'p_media_b', name: 'B · 톡클라우드 사진 탭 (날짜 줄 D-1만)', html: frame('B', '#media') },
+      { id: 'p_keep', name: '공통 · 곧 사라지는 사진·파일 8개 + 구독 추천', html: frame('A', '#keep') },
+      { id: 'p_kept', name: '공통 · 계속 보관돼요', html: frame('A', '#kept') },
     ],
+
 
     overview: [
       // 1부 문제 인식
@@ -216,15 +205,15 @@ UT_STUDY(H => {
       { label: '[가설 ①] 미리 안내를 본 적 없는 비율', calc: H.o.rateEval('r3', 'warned', '본 적 없음') },
       { label: '[가설 ②] 사라질 데이터를 전혀 모르는 비율', calc: H.o.rateEval('r4', 'knowWhat', '전혀 모름') },
       { label: '[가설 ③] 필요를 못 느껴 구독 안 한 비율', calc: H.o.rateEval('r8', 'noValue', '필요를 못 느낌 (아직 잃은 게 없음)') },
-      // 2부 UI 검증 (성공 기준: 5명 중 4명)
-      { label: '[UI ①] 채팅방 알림을 스스로 알아챈 비율', calc: H.o.rateEval('t1', 'notice', '스스로 알아채고 누름') },
-      { label: '[UI ①] 알림을 광고처럼 느낀 비율 (낮을수록 좋음)', calc: H.o.rateEval('t1', 'adFeel', '광고 같다고 말함') },
-      { label: '[UI ①] 사진 탭 알림 줄로 찾은 비율', calc: H.o.rateEval('t4', 'route', '탭 아래 알림 줄 → 팝업') },
-      { label: '[UI ②] 무엇이 사라지는지 맞힌 비율', calc: H.o.rateEval('t2', 'what', '맞음') },
-      { label: '[UI ②] 언제인지 맞힌 비율', calc: H.o.rateEval('t2', 'when', '맞음') },
-      { label: '[UI ③] 구독 효과를 맞게 설명한 비율', calc: H.o.rateEval('t3', 'subEffect', '맞음') },
-      { label: '[UI ③] 이미 지난 사진은 안 돌아온다고 안 비율', calc: H.o.rateEval('t3', 'restore', '맞음 (안 돌아옴)') },
-      { label: '[UI ③] 구독 의향 평균 (1~7)', calc: H.o.avgScore('t3', 'intent') },
+      // 2부 A/B — 요약은 그룹(A·B)별로 나뉘어 보여요
+      { label: '[측정 ①] 사라지기 전에 스스로 알아챈 비율', calc: H.o.rateEval('t1', 'notice', '스스로 알아챔') },
+      { label: '[측정 ②] 무엇이 사라지는지 맞힌 비율', calc: H.o.rateEval('t2', 'what', '맞음') },
+      { label: '[측정 ②] 언제인지 맞힌 비율', calc: H.o.rateEval('t2', 'when', '맞음') },
+      { label: '[측정 ③] [저장]으로 저장한 비율', calc: H.o.rateEval('t1', 'saved', '[저장]으로 저장함') },
+      { label: '[측정 ④] 구독 의향 평균 (1~7)', calc: H.o.avgScore('t3', 'intent') },
+      { label: '[A] 알림을 광고처럼 느낀 비율 (낮을수록 좋음)', calc: H.o.rateEval('t1', 'adFeel', '광고 같다고 말함') },
+      { label: '[가설 ③] 구독 효과를 맞게 설명한 비율', calc: H.o.rateEval('t3', 'subEffect', '맞음') },
+      { label: '[가설 ③] 이미 지난 사진은 안 돌아온다고 안 비율', calc: H.o.rateEval('t3', 'restore', '맞음 (안 돌아옴)') },
       { label: '[목표] 미리 알았다면 저장·구독했을 거라는 비율', calc: H.o.rateEval('after', 'earlier', '미리 저장·구독했을 것') },
     ],
   };

@@ -844,10 +844,12 @@ function moderator() {
 
   // ── 단계 진행 ──
   /* 진행자가 참여자 화면 넘기기 */
-  const curScreenOf = (st, at) => { const r = at ? rowsOf(st.id, at.n).filter(x => x.src === '자동' && x.ev === 'screen').slice(-1)[0] : null; return r ? r.screen : (at && at.goto) || st.start; };
+  /* 과제 시작 화면: 문자열이거나, 그룹별로 { A: 'p_x', B: 'p_y' } (groupBy 칸 값으로 고름) */
+  const startOf = st => { const v = st && st.start; if (!v || typeof v !== 'object') return v; const g = (S.participant.extra || {})[study.groupBy]; return v[g] || Object.values(v)[0]; };
+  const curScreenOf = (st, at) => { const r = at ? rowsOf(st.id, at.n).filter(x => x.src === '자동' && x.ev === 'screen').slice(-1)[0] : null; return r ? r.screen : (at && at.goto) || startOf(st); };
   /* ── 화면 리모컨: 과제별 화면을 순서대로. 누르면 참여자 화면이 바로 그 화면으로 (과제가 안 켜져 있으면 그 과제를 시작) ── */
   function remoteGroups() {
-    return planSteps().filter(st => st.type === 'task' && st.start).map(st => { const pre = String(st.start).split('_')[0] + '_';
+    return planSteps().filter(st => st.type === 'task' && st.start).map(st => { const pre = String(startOf(st)).split('_')[0] + '_';
       return { st, ids: study.screens.filter(sc => sc.id.startsWith(pre)).map(sc => sc.id) }; });
   }
   function remoteState() {
@@ -900,7 +902,7 @@ function moderator() {
     const plan = planSteps(), idx = plan.findIndex(x => x.id === st.id) + 1;
     const base = { stepId: st.id, ak: ak(st.id, at.n), idx, total: plan.length, text: (st.participantText || '').replace(/OOO님/g, (S.participant.name || '선생') + '님') };
     if (st.type === 'talk') return Object.assign(base, { phase: 'talk' });
-    return Object.assign(base, { phase: 'task', start: st.start });
+    return Object.assign(base, { phase: 'task', start: startOf(st) });
   }
   /* 점수 질문: items = [{id, n}] (이어진 과제는 앞 과제 질문까지 함께) */
   let scoreSeq = 0;
