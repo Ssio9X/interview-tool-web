@@ -1,7 +1,7 @@
 /* 톡클라우드 만료 예고 UT (2차) — 1부 Recall 인터뷰(문제 인식) → 2부 UT(가설별 UI 검증)
    문제: 사용자는 톡클라우드의 필요성을 느끼지만 너무 늦게 느낀다 (파일이 사라지고 나서야)
    검증할 가설 (Goal: 톡클라우드 구독)
-     ① 경고를 안 해줘서          → 채팅방 상단 알림(T1) · 사진 탭 [만료 예정 데이터 확인](T4)
+     ① 경고를 안 해줘서          → 채팅방 상단 알림(T1) · 사진 탭 위 알림 줄(T4)
      ② 어떤 데이터가 사라지는지 정확히 모름 → 곧 사라지는 사진·파일 8개 화면(T2)
      ③ 구독할 가치를 못 느낌      → 50GB 추천 · 내 사용 패턴 · 구독 전 안내(T3)
    이번에 다루지 않는 가설: 경로가 긴 UI는 복잡하다 · 시니어는 구독 과정에서 어려움을 겪는다
@@ -13,7 +13,7 @@
    - 파일럿에서 고친 것: 미구독자만 모집 · 생각 소리 내어 말하기 안내 · 힌트 없음 · 구독 직전에 멈추고 열린 질문 ·
      결과 화면 보여 주고 감정 기록 · 참여자를 탓하는 말투 금지 · 참여자 안내 문구에 정답 단어 금지(bannedWords) */
 UT_STUDY(H => {
-  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=18';
+  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=19';
   const frame = hash => `<iframe title="프로토타입" src="${PROTO}${hash}" style="position:absolute;inset:0;width:402px;height:874px;border:0" allow="clipboard-read"></iframe>`;
   // 인터뷰 질문 단계: 참여자 화면 문구(p)와 진행자 대사(say)
   const q = (id, title, p, extra = {}) => Object.assign({ id, type: 'talk', title, participantText: p,
@@ -88,7 +88,7 @@ UT_STUDY(H => {
         evals: [{ id: 'problem', type: 'choice', label: '문제(필요성을 너무 늦게 느낀다)가 이 참여자에게 있었나', options: ['있음 (사라진 뒤 앎)', '부분적', '없음'] }] },
 
       // ═════ 2부. UT — 가설별로 우리가 만든 UI가 작동하는지 ═════
-      // 가설 ① 경고를 안 해줘서 → 채팅방 상단 알림 · 사진 탭 [만료 예정 데이터 확인]
+      // 가설 ① 경고를 안 해줘서 → 채팅방 상단 알림 · 사진 탭 위 알림 줄
       { id: 't1', type: 'task', title: 'T1 [가설 ①] 팀장님 메시지에 답하러 들어가기',
         participantText: '오늘은 11월 3일 화요일이에요.\n회사 단톡방 ‘Deasign Team 5’에서 강팀장님이 메시지를 보냈어요.\n메시지를 확인하고 평소처럼 답장하려는 상황이에요.',
         start: 'p_home',
@@ -159,15 +159,15 @@ UT_STUDY(H => {
       { id: 't4', type: 'task', title: 'T4 [가설 ①] 사진 모아보기에서 곧 못 보게 될 것 찾기',
         participantText: '이번에는 채팅방의 사진 모아보기 화면이에요.\n앞으로 볼 수 없게 될 사진이 있는지 확인해 보세요.',
         start: 'p_media',
-        script: ['(하단 [만료 예정 데이터 확인] 버튼을 찾는지, 날짜 옆 표시를 먼저 보는지 지켜봐요)'],
+        script: ['(탭 아래 알림 줄 [알아보기]를 누르는지, 날짜 옆 표시를 먼저 보는지 지켜봐요)'],
         outcome: {
-          success: [H.manual('하단 버튼이나 날짜 옆 표시로 곧 못 보게 될 사진을 찾았다')],
+          success: [H.manual('탭 아래 알림 줄이나 날짜 옆 표시로 곧 못 보게 될 사진을 찾았다')],
           partial: [H.manual('찾았지만 오래 걸리거나 진행자에게 물었다')],
           fail: [H.manual('찾지 못했다')],
         },
         scores: ['seq'],
         evals: [
-          { id: 'route', type: 'choice', label: '어떻게 찾았나', options: ['하단 버튼 → 팝업', '날짜 옆 D-1 표시', '스크롤하며 회색(만료) 사진', '못 찾음'] },
+          { id: 'route', type: 'choice', label: '어떻게 찾았나', options: ['탭 아래 알림 줄 → 팝업', '날짜 옆 D-1 표시', '스크롤하며 회색(만료) 사진', '못 찾음'] },
           { id: 'popupOk', type: 'correct', label: '팝업이 T2 화면과 같은 내용이라는 걸 알아봄' },
         ] },
 
@@ -217,7 +217,7 @@ UT_STUDY(H => {
       // 2부 UI 검증 (성공 기준: 5명 중 4명)
       { label: '[UI ①] 채팅방 알림을 스스로 알아챈 비율', calc: H.o.rateEval('t1', 'notice', '스스로 알아채고 누름') },
       { label: '[UI ①] 알림을 광고처럼 느낀 비율 (낮을수록 좋음)', calc: H.o.rateEval('t1', 'adFeel', '광고 같다고 말함') },
-      { label: '[UI ①] 사진 탭 하단 버튼으로 찾은 비율', calc: H.o.rateEval('t4', 'route', '하단 버튼 → 팝업') },
+      { label: '[UI ①] 사진 탭 알림 줄로 찾은 비율', calc: H.o.rateEval('t4', 'route', '탭 아래 알림 줄 → 팝업') },
       { label: '[UI ②] 무엇이 사라지는지 맞힌 비율', calc: H.o.rateEval('t2', 'what', '맞음') },
       { label: '[UI ②] 언제인지 맞힌 비율', calc: H.o.rateEval('t2', 'when', '맞음') },
       { label: '[UI ③] 구독 효과를 맞게 설명한 비율', calc: H.o.rateEval('t3', 'subEffect', '맞음') },
