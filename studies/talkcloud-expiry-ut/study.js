@@ -7,13 +7,13 @@
      공통 시작: 11:01, 팀장님 요청은 이미 처리한 뒤 '곧 사라진다'는 알림을 받은 순간. 다른 건 알림 방식 하나
      A · 잠금 화면 푸시 (가설 ①): '곧 보관이 만료되는 데이터가 있어요' → 누르면 톡클라우드 창(곧 사라지는 8개) → 사진·파일 탭 (프로토타입 ?ab=A)
      B · 채팅 목록 점 (가설 ②): 푸시 없음. Deasign Team 5 옆 주황 점 + 처음 한 번 '오른쪽으로 밀어 보세요' 신호 → 밀면 톡클라우드 버튼
-       → 날짜별 보기 '11.4 만료 예정 D-1' · 캘린더 (프로토타입 ?ab=B, Figma 8100-1)
+       → 날짜별 보기 '11.4 만료 예정 D-1' · 캘린더 · 10/21 사진 뷰어 '11월 4일에 사라져요 · 영구 보관하기' (프로토타입 ?ab=B, Figma 8100-1 · 874:85496)
      끝은 같게 (가설 ③): 두 그룹 모두 구독 화면(50GB 추천 · 사용 패턴 · 구독 전 안내)
      그룹: 참여자를 반으로 나눠 A 또는 B 하나만. 연구 전체 요약은 그룹별로 나뉨(groupBy: ab)
      똑같이 잴 것: ① 사라지기 전에 알아챘나 ② 무엇이·언제 맞혔나 ③ 오늘 밤에 챙겨 뒀나 ④ 구독 의향(1~7)과 이유
    파일럿(11/8) 반영: 미구독자만 · 소리 내어 말하기 · 힌트 없음 · 구독 직전 멈추고 열린 질문 · 탓하는 말투 금지 · 참여자 문구에 정답 단어 금지 */
 UT_STUDY(H => {
-  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=24';
+  const PROTO = 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=25';
   const frame = (ab, hash = '') => `<iframe title="프로토타입" src="${PROTO}&ab=${ab}${hash}" style="position:absolute;inset:0;width:402px;height:874px;border:0" allow="clipboard-read"></iframe>`;
   // 인터뷰 질문 단계: 참여자 화면 문구(p)와 진행자 대사(say)
   const q = (id, title, p, extra = {}) => Object.assign({ id, type: 'talk', title, participantText: p,
@@ -103,7 +103,7 @@ UT_STUDY(H => {
         participantText: '방금 휴대폰에 알림이 왔어요.\n평소처럼 확인하고, 하고 싶은 대로 해 보세요.',
         start: { A: 'p_lock_a', B: 'p_home_b' },
         script: ['(힌트 없이 지켜봐요. 곧 못 보게 되는 사진·파일을 언제, 무엇을 보고 알아채는지 기록해요)',
-          { A: '(A) 11:01 잠금 화면의 톡클라우드 알림을 누르는지, 누른 뒤 톡클라우드 창(곧 사라지는 8개)을 읽는지 지켜봐요', B: '(B) 푸시가 없어요. 채팅 목록 주황 점과 처음 한 번 뜨는 "오른쪽으로 밀어 보세요" 신호를 보고 줄을 미는지, 톡클라우드에서 "11.4 만료 예정 D-1"·캘린더를 보는지 지켜봐요. 신호는 설명하지 않아요' }],
+          { A: '(A) 11:01 잠금 화면의 톡클라우드 알림을 누르는지, 누른 뒤 톡클라우드 창(곧 사라지는 8개)을 읽는지 지켜봐요', B: '(B) 푸시가 없어요. 채팅 목록 주황 점과 처음 한 번 뜨는 "오른쪽으로 밀어 보세요" 신호를 보고 줄을 미는지, 톡클라우드에서 "11.4 만료 예정 D-1"·캘린더를 보는지, 10/21 사진을 눌러 뷰어 위 "11월 4일에 사라져요 · 영구 보관하기"를 보는지 지켜봐요. 신호는 설명하지 않아요' }],
         outcome: {
           success: [H.manual('사라지기 전에 스스로 알아챘다')],
           partial: [H.manual('진행자가 물은 뒤에 알아챘다')],
@@ -112,7 +112,7 @@ UT_STUDY(H => {
         scores: ['seq'],
         evals: [
           { id: 'notice', type: 'choice', label: '[측정 ①] 사라지기 전에 알아챘나', options: ['스스로 알아챔', '진행자가 물은 뒤 알아챔', '끝까지 모름'] },
-          { id: 'route', type: 'choice', label: '무엇을 보고 알아챘나', options: ['(A) 잠금 화면 알림 → 톡클라우드 창', '(A) 알림은 넘기고 채팅방 위 알림으로', '(B) 주황 점 + 밀기 신호 → 밀어서 톡클라우드', '(B) 채팅방 메뉴에서 톡클라우드', '(B) 날짜 줄 D-1 / 캘린더 표시', '못 알아챔'] },
+          { id: 'route', type: 'choice', label: '무엇을 보고 알아챘나', options: ['(A) 잠금 화면 알림 → 톡클라우드 창', '(A) 알림은 넘기고 채팅방 위 알림으로', '(B) 주황 점 + 밀기 신호 → 밀어서 톡클라우드', '(B) 채팅방 메뉴에서 톡클라우드', '(B) 날짜 줄 D-1 / 캘린더 표시', '(B) 사진을 눌러 뷰어의 "11월 4일에 사라져요"', '못 알아챔'] },
           { id: 'hint', type: 'choice', label: '(B만) 밀기 신호를 보고 밀었나', options: ['보고 바로 밀었음', '봤지만 안 밀었음', '못 봄', '해당 없음 (A)'] },
           { id: 'saved', type: 'choice', label: '[측정 ③] 오늘 밤에 챙겨 뒀나', options: ['[저장]으로 기기에 저장함', '구독 화면까지 감', '이미 보냈으니 괜찮다고 함', '아무것도 안 함'] },
           { id: 'whyNot', type: 'memo', label: '챙겨 두지 않은 이유 (그대로) — 예: 이미 보냈다 · 메일에 있다 · 내 PC에 있다', say: '(안 챙겼다면) 오늘 밤에 따로 챙기지 않으신 건 어떤 생각 때문이었어요?' },
@@ -197,8 +197,8 @@ UT_STUDY(H => {
 
     // 화면 = 실제 프로토타입. 확인용 주소로 시작 지점을 정해요
     links: [
-      { label: '프로토타입 A (경고) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=24&ab=A', group: 'A' },
-      { label: '프로토타입 B (탐색) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=24&ab=B', group: 'B' },
+      { label: '프로토타입 A (경고) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=25&ab=A', group: 'A' },
+      { label: '프로토타입 B (탐색) 새 창', href: 'https://ssio9x.github.io/talkdrawer-prototype/chat-swipe/?v=25&ab=B', group: 'B' },
     ],
     screens: [
       { id: 'p_lock_a', group: 'A', name: 'A · 11:01 잠금 화면 (톡클라우드 알림)', html: frame('A') },
@@ -207,6 +207,7 @@ UT_STUDY(H => {
       { id: 'p_chat_b', group: 'B', name: 'B · 채팅방 (알림 없음)', html: frame('B', '#chat') },
       { id: 'p_media_a', group: 'A', name: 'A · 톡클라우드 사진 탭 (탭 아래 알림 줄)', html: frame('A', '#media') },
       { id: 'p_media_b', group: 'B', name: 'B · 톡클라우드 사진 탭 (날짜 줄 D-1만)', html: frame('B', '#media') },
+      { id: 'p_viewer_b', group: 'B', name: 'B · 사진 뷰어 (11월 4일에 사라져요 · 영구 보관하기)', html: frame('B', '#viewer') },
       { id: 'p_keep', name: '공통 · 곧 사라지는 사진·파일 8개 + 구독 추천', html: frame('A', '#keep') },
       { id: 'p_kept', name: '공통 · 계속 보관돼요', html: frame('A', '#kept') },
     ],
