@@ -23,7 +23,7 @@ UT_STUDY(H => {
   return {
     id: 'talkcloud-expiry-ut',
     title: '톡클라우드 만료 예고 UT (2차 · 미구독자)',
-    desc: '1부 Recall 인터뷰(문제 인식) → 2부 UT(가설 ①②③별 UI 검증) · 대상: 톡클라우드 미구독 직장인 · 약 35분',
+    desc: '1부 Recall 인터뷰(문제 인식) → 2부 UT(가설 ①②③별 UI 검증) · 대상: 지금 톡클라우드를 구독하지 않는 직장인(해 본 적 없음 · 해 봤지만 해지) · 약 35분',
     frame: { w: 402, h: 874 },
     participantView: 'screen-only',
     bannedWords: ['만료', '톡클라우드', '구독', '배너', '사라', '보관', '저장'],
@@ -32,7 +32,8 @@ UT_STUDY(H => {
     participantFields: [
       { id: 'sub', label: '톡클라우드 구독 경험 (선별 설문)', type: 'select', required: true, wide: true, options: [
         { value: 'never', label: '구독해 본 적 없음 (대상)' },
-        { value: 'used', label: '구독 중이거나 해 본 적 있음 (집계 제외)' },
+        { value: 'past', label: '구독해 봤지만 지금은 구독하지 않음 (대상)' },
+        { value: 'used', label: '지금 구독 중 (집계 제외)' },
       ] },
       { id: 'job', label: '직무', type: 'text' },
       { id: 'phone', label: '휴대폰', type: 'select', options: [{ value: 'iphone', label: '아이폰' }, { value: 'galaxy', label: '갤럭시' }] },
